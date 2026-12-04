@@ -383,6 +383,7 @@
       {
         id: "club_forus_rejas",
         name: "Club de Golf Forus Las Rejas",
+        badgieCourse: "forus-las-rejas",
         city: "Majadahonda, Madrid",
         favorite: true,
         options: [
@@ -1327,10 +1328,18 @@
                     ${club.options.map(o => o.label).join(" · ")}
                   </p>
                 </div>
-                <button type="button" onclick="toggleClubFavorite(event, '${club.id}')"
-                  class="btn-3d-sm ${club.favorite ? "btn-amber" : "bg-slate-100 border-slate-300"} w-11 h-11 rounded-xl flex items-center justify-center shrink-0">
-                  <i data-lucide="star" class="w-5 h-5 ${club.favorite ? "fill-current text-slate-950" : "text-slate-400"}"></i>
-                </button>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  ${club.badgieCourse ? `
+                    <button type="button" onclick="event.stopPropagation(); openBadgie3DModal('${club.badgieCourse}', 1, ${(club.options && club.options[0] && club.options[0].holesCount) || 9}, '${club.name.replace(/'/g, "\'")}')"
+                      class="btn-3d-sm btn-emerald h-11 px-3 rounded-xl font-black text-xs flex items-center justify-center shrink-0">
+                      3D
+                    </button>
+                  ` : ""}
+                  <button type="button" onclick="toggleClubFavorite(event, '${club.id}')"
+                    class="btn-3d-sm ${club.favorite ? "btn-amber" : "bg-slate-100 border-slate-300"} w-11 h-11 rounded-xl flex items-center justify-center shrink-0">
+                    <i data-lucide="star" class="w-5 h-5 ${club.favorite ? "fill-current text-slate-950" : "text-slate-400"}"></i>
+                  </button>
+                </div>
               </div>
             `).join("")}
           </div>
@@ -1554,6 +1563,7 @@
         startedAt: Date.now(),
         clubId: club.id,
         clubName: club.name,
+        badgieCourse: club.badgieCourse || null,
         optionId: option.id,
         optionLabel: option.label,
         tees: option.tees,
@@ -1674,6 +1684,12 @@
                 </div>
               ` : ""}
 
+              ${(() => {
+                const slug = game.badgieCourse || (appState.clubs.find(c => c.id === game.clubId)?.badgieCourse);
+                if (!slug) return "";
+                const safeTitle = String(game.clubName || "Vista 3D").replace(/'/g, "\\'");
+                return `<button type="button" onclick="openBadgie3DModal('${slug}', 1, ${game.holesCount || 9}, '${safeTitle}')" class="btn-3d-sm btn-emerald px-3 py-1.5 rounded-xl text-xs font-black shrink-0 flex items-center gap-1">3D</button>`;
+              })()}
               <button type="button" onclick="confirmFinishMatch()" class="btn-3d-sm btn-amber px-3 py-1.5 rounded-xl text-xs font-black shrink-0 flex items-center gap-1">
                 <span>Finalizar Partida</span>
                 <i data-lucide="check" class="w-4 h-4"></i>
@@ -1699,11 +1715,9 @@
                         ${p.playingHcp >= 0 ? "+" + p.playingHcp : p.playingHcp}
                       </span>
                     </div>
-                    <div class="flex items-center justify-between gap-1 mt-1.5 text-[11px]">
-                      <span class="text-slate-300 font-bold">Golpes: <strong class="text-white font-mono text-xs">${totals.totalGross}</strong></span>
-                      <span class="px-1.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/40 text-amber-300 font-mono font-black text-[11px]">
-                        ${totals.totalPts} pts Stb
-                      </span>
+                    <div class="flex items-center justify-between mt-1.5 text-[11px]">
+                      <span class="text-slate-400 font-bold">Golpes: <strong class="text-white font-mono text-xs">${totals.totalGross}</strong></span>
+                      <span class="text-amber-400 font-mono font-black text-xs">${totals.totalPts} pts</span>
                     </div>
                   </div>
                 `;
@@ -1733,34 +1747,29 @@
                   return `
                     <div class="p-2 flex flex-col justify-between gap-1.5">
                       <div class="flex items-center justify-between">
-                        <div class="flex items-center gap-1 flex-wrap">
-                          <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-mono font-black text-[10px]">
+                        <div class="flex items-center gap-1.5">
+                          <span class="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 font-mono font-black text-[10px]">
                             ${extraStrokes >= 0 ? "+" + extraStrokes : extraStrokes}
                           </span>
                           <span class="text-[11px] font-bold text-slate-600">Obj:<strong class="text-slate-900">${objective}</strong></span>
-                          <span class="px-1.5 py-0.5 rounded font-mono font-black text-[10px] ${gross > 0 ? (pts >= 3 ? 'bg-emerald-600 text-white' : pts === 2 ? 'bg-amber-100 text-amber-800 border border-amber-300' : pts === 1 ? 'bg-slate-200 text-slate-800' : 'bg-rose-100 text-rose-700') : 'bg-slate-100 text-slate-400'}">
-                            ${gross > 0 ? `${pts} pts` : '0 pts'}
-                          </span>
+                          ${gross > 0 ? `<span class="text-[10px] font-black text-amber-600 font-mono">${pts}p</span>` : ""}
                         </div>
                         <button type="button" onclick="resetHoleScore(${idx}, ${hIdx})" title="Borrar hoyo"
-                          class="w-5 h-5 rounded-md bg-slate-100 hover:bg-rose-100 text-slate-400 hover:text-rose-600 font-bold text-xs flex items-center justify-center shrink-0">
-                          ×
+                          class="w-5 h-5 rounded-md bg-slate-100 hover:bg-rose-100 text-slate-400 hover:text-rose-600 font-bold text-xs flex items-center justify-center">
+                          −
                         </button>
                       </div>
 
                       <div class="grid grid-cols-3 gap-1.5 items-center">
                         <button type="button" onclick="changeHoleScore(${idx}, ${hIdx}, -1)"
-                          class="btn-3d-sm btn-slate h-11 rounded-xl font-black text-lg flex items-center justify-center text-slate-700">
+                          class="btn-3d-sm btn-slate h-10 rounded-xl font-black text-lg flex items-center justify-center text-slate-700">
                           −
                         </button>
-                        <div class="h-11 rounded-xl border-2 ${scoreStyle} flex flex-col items-center justify-center font-mono shadow-inner leading-none px-1">
-                          <span class="text-base font-black">${gross > 0 ? gross : "−"}</span>
-                          <span class="text-[9px] font-extrabold mt-0.5 opacity-85">
-                            ${gross > 0 ? `${pts} pt${pts === 1 ? "" : "s"}` : "− pts"}
-                          </span>
+                        <div class="h-10 rounded-xl border-2 ${scoreStyle} flex items-center justify-center font-mono text-base shadow-inner">
+                          ${gross > 0 ? gross : "−"}
                         </div>
                         <button type="button" onclick="changeHoleScore(${idx}, ${hIdx}, 1)"
-                          class="btn-3d-sm btn-emerald h-11 rounded-xl font-black text-lg flex items-center justify-center">
+                          class="btn-3d-sm btn-emerald h-10 rounded-xl font-black text-lg flex items-center justify-center">
                           +
                         </button>
                       </div>
@@ -1769,30 +1778,6 @@
                 }).join("")}
               </div>
             `).join("")}
-          </div>
-
-          <div class="sticky bottom-0 z-20 bg-slate-950 text-white border-t border-slate-800 shadow-[0_-4px_12px_rgba(0,0,0,0.2)]">
-            <div class="grid ${gridColsClass} divide-x divide-slate-800">
-              <div class="p-2 flex flex-col items-center justify-center text-center bg-slate-900">
-                <span class="text-[10px] font-black tracking-wider text-amber-400">TOTAL</span>
-                <span class="text-[10px] font-bold text-slate-400">Par ${game.parTotal}</span>
-              </div>
-              ${visiblePlayers.map(({ p }) => {
-                const totals = computePlayerGameTotals(game, p);
-                return `
-                  <div class="p-2 flex items-center justify-between gap-1.5">
-                    <div class="flex flex-col">
-                      <span class="text-[9px] uppercase font-bold text-slate-400">Golpes</span>
-                      <span class="font-mono font-black text-sm text-white">${totals.totalGross}</span>
-                    </div>
-                    <div class="flex flex-col items-end">
-                      <span class="text-[9px] uppercase font-bold text-amber-400/90">Stableford</span>
-                      <span class="font-mono font-black text-sm text-amber-400">${totals.totalPts} pts</span>
-                    </div>
-                  </div>
-                `;
-              }).join("")}
-            </div>
           </div>
         </div>
       `;
@@ -3137,6 +3122,83 @@ Devuelve únicamente datos ajustados al esquema JSON solicitado.`;
     // =========================================================================
     // 9. INICIALIZACIÓN AL CARGAR LA PÁGINA
     // =========================================================================
+    function getBadgie3DUrl(courseSlug, hole = 1) {
+      const safeHole = Math.max(1, Number(hole) || 1);
+      return `https://play.badgie.es/?mode=course&course=${encodeURIComponent(courseSlug)}&hole=${safeHole}&look=ortho&view=hole&lang=es&activity=explore`;
+    }
+
+    function openBadgie3DModal(courseSlug, hole = 1, totalHoles = 9, courseTitle = "Vista 3D") {
+      if (!courseSlug) return;
+      const maxHoles = Math.max(1, Number(totalHoles) || 9);
+      const currentHole = Math.max(1, Math.min(maxHoles, Number(hole) || 1));
+      const escapedTitle = String(courseTitle || "Vista 3D").replace(/'/g, "\\'");
+
+      let modal = document.getElementById("badgie-3d-modal");
+      if (!modal) {
+        modal = document.createElement("div");
+        modal.id = "badgie-3d-modal";
+        modal.className = "fixed inset-0 z-[9999] bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4";
+        document.body.appendChild(modal);
+      }
+
+      const holePills = Array.from({ length: maxHoles }, (_, i) => i + 1)
+        .map(h => `
+          <button type="button"
+            onclick="openBadgie3DModal('${courseSlug}', ${h}, ${maxHoles}, '${escapedTitle}')"
+            class="px-2.5 py-1 rounded-lg font-mono font-black text-xs transition shrink-0 ${
+              h === currentHole
+                ? "bg-emerald-500 text-slate-950"
+                : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+            }">
+            H${h}
+          </button>
+        `)
+        .join("");
+
+      modal.innerHTML = `
+        <div class="w-full max-w-5xl h-[92vh] bg-slate-900 border border-slate-700 rounded-2xl overflow-hidden flex flex-col shadow-2xl">
+          <div class="px-3 py-2.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-black text-xs">3D</span>
+              <h3 class="text-white font-black text-sm truncate">${courseTitle} · Hoyo ${currentHole}</h3>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <a href="${getBadgie3DUrl(courseSlug, currentHole)}" target="_blank" rel="noopener noreferrer"
+                class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs">
+                Abrir fuera
+              </a>
+              <button type="button" onclick="closeBadgie3DModal()"
+                class="w-8 h-8 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-sm flex items-center justify-center">
+                ✕
+              </button>
+            </div>
+          </div>
+          <div class="px-3 py-2 bg-slate-900 border-b border-slate-800 flex items-center gap-1.5 overflow-x-auto">
+            <span class="text-[11px] font-bold text-slate-400 mr-1 shrink-0">Hoyo:</span>
+            ${holePills}
+          </div>
+          <div class="relative flex-1 bg-slate-950">
+            <iframe
+              src="${getBadgie3DUrl(courseSlug, currentHole)}"
+              class="w-full h-full border-0"
+              allow="fullscreen; accelerometer; gyroscope"
+              loading="eager"
+              referrerpolicy="no-referrer-when-downgrade">
+            </iframe>
+          </div>
+        </div>
+      `;
+      modal.classList.remove("hidden");
+    }
+
+    function closeBadgie3DModal() {
+      const modal = document.getElementById("badgie-3d-modal");
+      if (modal) {
+        modal.innerHTML = "";
+        modal.classList.add("hidden");
+      }
+    }
+
     function bootGolfScorePro() {
       try {
         loadLocalState();
