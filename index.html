@@ -146,10 +146,10 @@
 <body class="min-h-screen flex flex-col">
 
   <!-- CONTENEDOR DE NOTIFICACIONES TOAST -->
-  <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 w-[92%] max-w-md pointer-events-none"></div>
+  <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[110] flex flex-col gap-2 w-[92%] max-w-md pointer-events-none"></div>
 
   <!-- MODAL DE CONFIRMACIÓN PERSONALIZADO -->
-  <div id="confirm-modal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-[90] hidden items-center justify-center p-4">
+  <div id="confirm-modal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-[100] hidden items-center justify-center p-4">
     <div class="card-3d w-full max-w-sm p-6 bg-white">
       <div class="flex items-center gap-3 mb-3">
         <div id="confirm-icon-wrap" class="w-11 h-11 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
@@ -161,6 +161,37 @@
       <div class="grid grid-cols-2 gap-3">
         <button id="confirm-cancel-btn" type="button" class="btn-3d btn-slate py-3 px-4 rounded-2xl font-bold text-sm">Cancelar</button>
         <button id="confirm-ok-btn" type="button" class="btn-3d btn-emerald py-3 px-4 rounded-2xl font-bold text-sm">Aceptar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL VISOR 3D DEL CAMPO -->
+  <div id="course-3d-modal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-[95] hidden items-center justify-center p-2 sm:p-4">
+    <div class="bg-slate-900 text-white w-full max-w-5xl h-[88dvh] rounded-3xl border-2 border-slate-700 shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-4 py-3 bg-slate-950 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded-md bg-emerald-500 text-slate-950 font-black text-[10px] tracking-wider">3D</span>
+            <h3 id="course-3d-modal-title" class="font-black text-sm sm:text-base truncate">Vista 3D del Campo</h3>
+          </div>
+          <p id="course-3d-modal-url" class="text-[11px] font-mono text-slate-400 truncate mt-0.5"></p>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <a id="course-3d-external-link" href="#" target="_blank" rel="noopener noreferrer"
+             title="Abrir en pestaña nueva si el visor bloquea el marco"
+             class="btn-3d-sm btn-slate px-2.5 py-2 rounded-xl text-[11px] font-black flex items-center gap-1">
+            <i data-lucide="external-link" class="w-3.5 h-3.5 text-blue-600"></i>
+            <span class="hidden sm:inline">Pestaña</span>
+          </a>
+          <button type="button" onclick="closeCourse3DModal()" class="btn-3d-sm btn-coral p-2 rounded-xl text-white" aria-label="Cerrar visor 3D">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="relative flex-1 bg-slate-950">
+        <iframe id="course-3d-iframe" src="" class="w-full h-full border-0" allow="fullscreen; accelerometer; gyroscope; magnetometer" allowfullscreen loading="lazy"></iframe>
       </div>
     </div>
   </div>
@@ -216,17 +247,17 @@
     </div>
   </div>
 
-  <!-- MODAL: CREAR CAMPO NUEVO / ESCÁNER IA DE TARJETA O MARCADOR -->
+  <!-- MODAL: CREAR / EDITAR CAMPO + ESCÁNER IA DE TARJETA O MARCADOR -->
   <div id="create-course-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-slate-50 w-full max-w-2xl rounded-t-3xl sm:rounded-3xl border-t-4 sm:border-4 border-slate-200 max-h-[92vh] flex flex-col shadow-2xl">
       <div class="p-4 bg-slate-900 text-white rounded-t-2xl flex items-center justify-between shrink-0">
         <div class="flex items-center gap-2.5">
           <div class="w-9 h-9 rounded-xl bg-emerald-500 text-white flex items-center justify-center">
-            <i data-lucide="plus-circle" class="w-5 h-5"></i>
+            <i id="course-modal-header-icon" data-lucide="plus-circle" class="w-5 h-5"></i>
           </div>
           <div>
-            <h3 class="font-extrabold text-base">Crear Campo Nuevo</h3>
-            <p class="text-xs text-slate-400">RFEG, Buscar, Escáner IA o Manual</p>
+            <h3 id="course-modal-title" class="font-extrabold text-base">Crear Campo Nuevo</h3>
+            <p id="course-modal-subtitle" class="text-xs text-slate-400">RFEG, Buscar, Escáner IA o Manual</p>
           </div>
         </div>
         <button type="button" onclick="closeCreateCourseModal()" class="btn-3d-sm bg-slate-800 border-slate-950 text-white p-2 rounded-xl">
@@ -235,6 +266,22 @@
       </div>
 
       <div class="p-4 overflow-y-auto space-y-4 flex-1">
+        <!-- SELECTOR PARA EDITAR UN CAMPO EXISTENTE -->
+        <div class="card-3d p-3.5 bg-slate-100 border-slate-300 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label for="cf-existing-select" class="text-[11px] font-black uppercase tracking-wider text-slate-700">
+              Cargar campo existente para modificar
+            </label>
+            <button type="button" onclick="resetCourseFormToNew()" class="btn-3d-sm btn-slate px-2.5 py-1 rounded-lg text-[11px] font-black text-emerald-700">
+              + Nuevo campo limpio
+            </button>
+          </div>
+          <select id="cf-existing-select" onchange="loadExistingCourseIntoForm(this.value)"
+            class="w-full px-3 py-2 rounded-xl border-2 border-slate-300 bg-white font-bold text-xs sm:text-sm text-slate-900 focus:border-emerald-500 outline-none">
+            <option value="">-- Modo Crear Campo Nuevo --</option>
+          </select>
+        </div>
+
         <!-- ENLACES DIRECTOS RFEG Y BUSCAR -->
         <div class="card-3d p-3.5 bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-200 flex flex-wrap items-center justify-between gap-2.5">
           <a href="https://www.rfegolf.es/Competencia/Paginas/Campos.aspx" target="_blank" rel="noopener noreferrer"
@@ -316,6 +363,11 @@
             </div>
           </div>
 
+          <div>
+            <label class="block text-[11px] font-extrabold text-slate-600 uppercase mb-1">Enlace Visor 3D (Botón 3D)</label>
+            <input id="cf-3d-url" type="url" placeholder="https://play.badgie.es/?mode=course&course=..." class="w-full px-3 py-2 rounded-xl border-2 border-slate-200 font-mono text-xs sm:text-sm focus:border-emerald-500 outline-none" />
+          </div>
+
           <div class="grid grid-cols-3 gap-2.5">
             <div>
               <label class="block text-[11px] font-extrabold text-slate-600 uppercase mb-1">Valor Campo (CR)</label>
@@ -354,8 +406,8 @@
 
       <div class="p-4 bg-white border-t border-slate-200 rounded-b-3xl flex gap-3 shrink-0">
         <button type="button" onclick="closeCreateCourseModal()" class="btn-3d btn-slate flex-1 py-3 rounded-2xl font-extrabold text-sm">Cancelar</button>
-        <button type="button" onclick="saveNewCourseFromModal()" class="btn-3d btn-emerald flex-[2] py-3 rounded-2xl font-extrabold text-sm flex items-center justify-center gap-2">
-          <i data-lucide="save" class="w-4 h-4"></i> Guardar Campo Oficial
+        <button id="cf-save-btn" type="button" onclick="saveNewCourseFromModal()" class="btn-3d btn-emerald flex-[2] py-3 rounded-2xl font-extrabold text-sm flex items-center justify-center gap-2">
+          <i data-lucide="save" class="w-4 h-4"></i> <span id="cf-save-btn-text">Guardar Campo Oficial</span>
         </button>
       </div>
     </div>
@@ -374,7 +426,8 @@
       messagingSenderId: "450526917457",
       appId: "1:450526917457:web:5c88a7efa1eb79e2a39970"
     };
-    const STORAGE_KEY = "golfscore_pro_v6_state";
+    const STORAGE_KEY = "golfscore_pro_v7_state";
+    const LAS_REJAS_3D_URL = "https://play.badgie.es/?mode=course&course=forus-las-rejas&hole=1&look=ortho&view=hole&lang=es&activity=explore";
 
     // =========================================================================
     // 2. DATOS PRECARGADOS REALES DE LOS 4 CLUBES DE MADRID / SEGOVIA
@@ -385,6 +438,7 @@
         name: "Club de Golf Forus Las Rejas",
         city: "Majadahonda, Madrid",
         favorite: true,
+        url3d: LAS_REJAS_3D_URL,
         options: [
           {
             id: "forus_largo_9",
@@ -431,6 +485,7 @@
         name: "Real Federación Española de Golf (RFEG Madrid)",
         city: "El Pardo, Madrid",
         favorite: true,
+        url3d: "",
         options: [
           {
             id: "rfeg_18",
@@ -486,6 +541,7 @@
         name: "Centro Nacional de Golf (CNG)",
         city: "Fuencarral, Madrid",
         favorite: true,
+        url3d: "",
         options: [
           {
             id: "cng_18",
@@ -541,6 +597,7 @@
         name: "La Faisanera Golf Segovia",
         city: "Palazuelos de Eresma, Segovia",
         favorite: false,
+        url3d: "",
         options: [
           {
             id: "faisanera_18",
@@ -627,22 +684,97 @@
     let db = null;
     let activeFavTargetSlot = 1;
     let formHolesCount = 9;
+    let editingClubId = null;
+    let editingOptionId = null;
     let compressedAiImages = [];
     let latestAiScanResult = null;
+
+    function normalizeClubsList(clubs) {
+      if (!Array.isArray(clubs) || clubs.length === 0) {
+        return JSON.parse(JSON.stringify(DEFAULT_CLUBS));
+      }
+      return clubs.map(c => {
+        const isLasRejas = c.id === "club_forus_rejas" || (typeof c.name === "string" && c.name.toLowerCase().includes("forus las rejas"));
+        const url3d = typeof c.url3d === "string" && c.url3d.trim()
+          ? c.url3d.trim()
+          : (isLasRejas ? LAS_REJAS_3D_URL : "");
+        return {
+          ...c,
+          url3d
+        };
+      });
+    }
+
+    function getClub3DUrl(clubOrId) {
+      const club = typeof clubOrId === "string"
+        ? appState.clubs.find(c => c.id === clubOrId)
+        : clubOrId;
+      if (!club) return "";
+      if (typeof club.url3d === "string" && club.url3d.trim()) {
+        return club.url3d.trim();
+      }
+      if (club.id === "club_forus_rejas" || (club.name && club.name.toLowerCase().includes("forus las rejas"))) {
+        return LAS_REJAS_3D_URL;
+      }
+      return "";
+    }
+
+    function openCourse3DModal(clubId, fallbackTitle = "") {
+      const club = appState.clubs.find(c => c.id === clubId);
+      const url3d = getClub3DUrl(club);
+      const title = (club && club.name) || fallbackTitle || "Campo de Golf";
+
+      if (!url3d) {
+        showToast("Este campo aún no tiene enlace 3D configurado. Puedes añadirlo al editar el campo.", "info");
+        return;
+      }
+
+      const modal = document.getElementById("course-3d-modal");
+      const titleEl = document.getElementById("course-3d-modal-title");
+      const urlEl = document.getElementById("course-3d-modal-url");
+      const extLink = document.getElementById("course-3d-external-link");
+      const iframe = document.getElementById("course-3d-iframe");
+
+      titleEl.textContent = `${title} · Visor 3D`;
+      urlEl.textContent = url3d;
+      extLink.href = url3d;
+      iframe.src = url3d;
+
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      lucide.createIcons();
+    }
+
+    function closeCourse3DModal() {
+      const modal = document.getElementById("course-3d-modal");
+      const iframe = document.getElementById("course-3d-iframe");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+      if (iframe) iframe.src = "";
+    }
 
     // =========================================================================
     // 4. PERSISTENCIA DUAL: LOCALSTORAGE + FIREBASE REALTIME DATABASE
     // =========================================================================
     function loadLocalState() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("golfscore_pro_v5_state") || localStorage.getItem("golfscore_pro_v4_state") || localStorage.getItem("golfscore_pro_v3_state");
+        const raw = localStorage.getItem(STORAGE_KEY)
+          || localStorage.getItem("golfscore_pro_v6_state")
+          || localStorage.getItem("golfscore_pro_v5_state")
+          || localStorage.getItem("golfscore_pro_v4_state")
+          || localStorage.getItem("golfscore_pro_v3_state");
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed.profile) appState.profile = parsed.profile;
-          if (parsed.clubs && parsed.clubs.length) appState.clubs = parsed.clubs;
+          if (parsed.clubs && parsed.clubs.length) appState.clubs = normalizeClubsList(parsed.clubs);
           if (parsed.favoritePlayers) appState.favoritePlayers = parsed.favoritePlayers;
           if (parsed.history) appState.history = parsed.history;
-          if (parsed.activeGame) appState.activeGame = parsed.activeGame;
+          if (parsed.activeGame) {
+            appState.activeGame = {
+              ...parsed.activeGame,
+              url3d: parsed.activeGame.url3d || getClub3DUrl(parsed.activeGame.clubId)
+            };
+          }
           if (parsed.settings) {
             appState.settings = {
               ...appState.settings,
@@ -672,6 +804,7 @@
           settingsPin: (appState.settings.settingsPin || "1234").trim()
         };
         appState.settings = cleanSettings;
+        appState.clubs = normalizeClubsList(appState.clubs);
         const snapshot = {
           profile: appState.profile,
           clubs: appState.clubs,
@@ -728,7 +861,7 @@
             changed = true;
           }
           if (Array.isArray(cloud.campos) && cloud.campos.length > 0) {
-            appState.clubs = cloud.campos;
+            appState.clubs = normalizeClubsList(cloud.campos);
             changed = true;
           }
           if (Array.isArray(cloud.jugadores)) {
@@ -950,8 +1083,7 @@
     }
 
     // -------------------------------------------------------------------------
-    // PANTALLA 1: PANTALLA PRINCIPAL (Según boceto: PERFIL arriba izquierda,
-    // AJUSTES arriba derecha y SELECCIONA JUGADORES en el centro)
+    // PANTALLA 1: PANTALLA PRINCIPAL
     // -------------------------------------------------------------------------
     function renderHomeScreen() {
       const hasActive = !!appState.activeGame;
@@ -984,7 +1116,7 @@
             ` : ""}
 
             <button type="button" onclick="navigateTo('players')" class="btn-3d btn-emerald w-full flex-1 min-h-0 p-3 sm:p-5 rounded-[2rem] flex flex-col items-center justify-center text-center gap-3">
-                            <div>
+              <div>
                 <h1 class="text-2xl sm:text-4xl font-black tracking-tight text-white leading-tight">
                   SELECCIONA<br/>JUGADORES
                 </h1>
@@ -996,8 +1128,7 @@
     }
 
     // -------------------------------------------------------------------------
-    // PANTALLA 2: PANTALLA DE JUGADORES (Sin scroll, 1-4 arriba + ATRÁS,
-    // USUARIO PRINCIPAL, J2, J3, J4 con ★ y CAMPOS siempre visible abajo)
+    // PANTALLA 2: PANTALLA DE JUGADORES
     // -------------------------------------------------------------------------
     function setPlayerCount(count) {
       appState.setup.playerCount = count;
@@ -1264,8 +1395,7 @@
     }
 
     // -------------------------------------------------------------------------
-    // PANTALLA 3: SELECCIÓN DE CAMPOS (FAVORITOS arriba izquierda, ATRÁS arriba
-    // derecha, lista con ★ y CREAR CAMPO NUEVO fijo abajo)
+    // PANTALLA 3: SELECCIÓN DE CAMPOS (Botón 3D encima de cada estrellita)
     // -------------------------------------------------------------------------
     function toggleFavoriteCoursesFilter() {
       appState.setup.onlyFavoriteCourses = !appState.setup.onlyFavoriteCourses;
@@ -1280,6 +1410,11 @@
         saveStateDual(true);
         renderCurrentScreen();
       }
+    }
+
+    function handleCourse3DClick(event, clubId) {
+      event.stopPropagation();
+      openCourse3DModal(clubId);
     }
 
     function openClubDetail(clubId) {
@@ -1314,22 +1449,32 @@
                 <p class="font-bold text-slate-600 mb-3">No tienes campos marcados como favoritos.</p>
                 <button type="button" onclick="toggleFavoriteCoursesFilter()" class="btn-3d-sm btn-cobalt px-4 py-2 rounded-xl text-xs font-extrabold">Ver todos los campos</button>
               </div>
-            ` : list.map(club => `
-              <div onclick="openClubDetail('${club.id}')"
-                class="btn-3d btn-slate w-full p-4 rounded-2xl flex items-center justify-between gap-3 cursor-pointer text-left">
-                <div class="min-w-0 flex-1">
-                  <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 block">${club.city || "España"}</span>
-                  <h3 class="font-black text-base text-slate-900 leading-snug truncate">${club.name}</h3>
-                  <p class="text-xs font-semibold text-slate-500 mt-0.5">
-                    ${club.options.map(o => o.label).join(" · ")}
-                  </p>
+            ` : list.map(club => {
+              const has3d = !!getClub3DUrl(club);
+              return `
+                <div onclick="openClubDetail('${club.id}')"
+                  class="btn-3d btn-slate w-full p-4 rounded-2xl flex items-center justify-between gap-3 cursor-pointer text-left">
+                  <div class="min-w-0 flex-1">
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 block">${club.city || "España"}</span>
+                    <h3 class="font-black text-base text-slate-900 leading-snug truncate">${club.name}</h3>
+                    <p class="text-xs font-semibold text-slate-500 mt-0.5">
+                      ${club.options.map(o => o.label).join(" · ")}
+                    </p>
+                  </div>
+                  <div class="flex flex-col items-center gap-1.5 shrink-0">
+                    <button type="button" onclick="handleCourse3DClick(event, '${club.id}')"
+                      title="${has3d ? "Abrir vista 3D en modal" : "Sin enlace 3D asignado"}"
+                      class="btn-3d-sm ${has3d ? "btn-cobalt" : "bg-slate-200 border-slate-300 text-slate-500"} w-11 h-7 rounded-lg font-black text-[11px] tracking-wide flex items-center justify-center">
+                      3D
+                    </button>
+                    <button type="button" onclick="toggleClubFavorite(event, '${club.id}')"
+                      class="btn-3d-sm ${club.favorite ? "btn-amber" : "bg-slate-100 border-slate-300"} w-11 h-10 rounded-xl flex items-center justify-center">
+                      <i data-lucide="star" class="w-5 h-5 ${club.favorite ? "fill-current text-slate-950" : "text-slate-400"}"></i>
+                    </button>
+                  </div>
                 </div>
-                <button type="button" onclick="toggleClubFavorite(event, '${club.id}')"
-                  class="btn-3d-sm ${club.favorite ? "btn-amber" : "bg-slate-100 border-slate-300"} w-11 h-11 rounded-xl flex items-center justify-center shrink-0">
-                  <i data-lucide="star" class="w-5 h-5 ${club.favorite ? "fill-current text-slate-950" : "text-slate-400"}"></i>
-                </button>
-              </div>
-            `).join("")}
+              `;
+            }).join("")}
           </div>
 
           <div class="fixed bottom-0 left-0 right-0 z-30 bg-slate-950/95 backdrop-blur-md border-t border-slate-800 p-3">
@@ -1345,8 +1490,7 @@
     }
 
     // -------------------------------------------------------------------------
-    // PANTALLA 4: DETALLE DEL CAMPO (ATRÁS arriba izquierda, nombre arriba derecha,
-    // opciones 9/18, info del campo, tus estadísticas y SELECCIONAR CAMPO fijo abajo)
+    // PANTALLA 4: DETALLE DEL CAMPO
     // -------------------------------------------------------------------------
     function selectCourseOption(optionId) {
       appState.setup.selectedOptionId = optionId;
@@ -1388,6 +1532,7 @@
       const totalMeters = calcCourseMeters(option);
       const activePlayers = appState.setup.players.slice(0, appState.setup.playerCount);
       const courseStats = getCourseStatsForUser(club.id, option.id);
+      const has3d = !!getClub3DUrl(club);
 
       return `
         <div class="flex-1 flex flex-col justify-between p-4 sm:p-6 pb-24 max-w-xl mx-auto w-full gap-4">
@@ -1395,13 +1540,27 @@
             <button type="button" onclick="navigateTo('courses')" class="btn-3d-sm btn-slate px-4 py-2.5 rounded-xl font-black text-xs flex items-center gap-1.5 shrink-0">
               <i data-lucide="arrow-left" class="w-4 h-4"></i> ATRÁS
             </button>
-            <span class="font-black text-xs sm:text-sm text-slate-800 truncate text-right">${club.name}</span>
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="font-black text-xs sm:text-sm text-slate-800 truncate text-right">${club.name}</span>
+              <button type="button" onclick="openCourse3DModal('${club.id}')"
+                title="${has3d ? "Abrir vista 3D en modal" : "Sin enlace 3D asignado"}"
+                class="btn-3d-sm ${has3d ? "btn-cobalt" : "bg-slate-200 border-slate-300 text-slate-500"} px-2.5 py-1.5 rounded-lg font-black text-[11px] shrink-0">
+                3D
+              </button>
+            </div>
           </div>
 
           <div class="space-y-4 flex-1">
-            <div class="card-3d p-4 bg-slate-900 text-white border-slate-950">
-              <span class="text-[10px] font-black uppercase tracking-widest text-emerald-400 block">${club.city || "Campo Oficial"}</span>
-              <h2 class="text-xl font-black leading-tight mt-0.5">${club.name}</h2>
+            <div class="card-3d p-4 bg-slate-900 text-white border-slate-950 flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <span class="text-[10px] font-black uppercase tracking-widest text-emerald-400 block">${club.city || "Campo Oficial"}</span>
+                <h2 class="text-xl font-black leading-tight mt-0.5">${club.name}</h2>
+              </div>
+              <button type="button" onclick="openCreateCourseModal('${club.id}', '${option.id}')"
+                class="btn-3d-sm btn-slate px-3 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 shrink-0">
+                <i data-lucide="pencil" class="w-3.5 h-3.5 text-emerald-700"></i>
+                <span>Editar</span>
+              </button>
             </div>
 
             <div class="card-3d p-4">
@@ -1504,21 +1663,28 @@
     }
 
     // -------------------------------------------------------------------------
-    // PANTALLA 4B: INTERFAZ DE COMENZAR PARTIDO (Según boceto con icono de
-    // golfista dando un golpe)
+    // PANTALLA 4B: INTERFAZ DE COMENZAR PARTIDO (Botón 3D junto al título del campo)
     // -------------------------------------------------------------------------
     function renderStartMatchScreen() {
       const club = appState.clubs.find(c => c.id === appState.setup.selectedClubId) || appState.clubs[0];
       const option = club.options.find(o => o.id === appState.setup.selectedOptionId) || club.options[0];
       const activePlayers = appState.setup.players.slice(0, appState.setup.playerCount);
+      const has3d = !!getClub3DUrl(club);
 
       return `
         <div class="no-scroll-screen flex flex-col justify-between p-4 sm:p-6 max-w-xl mx-auto w-full gap-4">
           <div class="flex items-center justify-between gap-2 shrink-0">
-            <button type="button" onclick="navigateTo('course_detail')" class="btn-3d-sm btn-slate px-4 py-2.5 rounded-xl font-black text-xs flex items-center gap-1.5">
+            <button type="button" onclick="navigateTo('course_detail')" class="btn-3d-sm btn-slate px-4 py-2.5 rounded-xl font-black text-xs flex items-center gap-1.5 shrink-0">
               <i data-lucide="arrow-left" class="w-4 h-4"></i> ATRÁS
             </button>
-            <span class="text-xs font-extrabold text-slate-500 truncate">${club.name} · ${option.label}</span>
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-xs font-extrabold text-slate-600 truncate">${club.name} · ${option.label}</span>
+              <button type="button" onclick="openCourse3DModal('${club.id}')"
+                title="${has3d ? "Abrir vista 3D en modal" : "Sin enlace 3D asignado"}"
+                class="btn-3d-sm ${has3d ? "btn-cobalt" : "bg-slate-200 border-slate-300 text-slate-500"} px-2.5 py-1.5 rounded-lg font-black text-[11px] shrink-0">
+                3D
+              </button>
+            </div>
           </div>
 
           <button type="button" onclick="startNewMatch()" class="btn-3d btn-emerald w-full flex-1 min-h-0 p-3 sm:p-6 rounded-[2rem] flex flex-col items-center justify-center text-center gap-4">
@@ -1536,7 +1702,7 @@
     }
 
     // -------------------------------------------------------------------------
-    // PANTALLA 5: TARJETA DE JUEGO EN VIVO
+    // PANTALLA 5: TARJETA DE JUEGO EN VIVO (Botón 3D junto al título del campo)
     // -------------------------------------------------------------------------
     function startNewMatch() {
       const club = appState.clubs.find(c => c.id === appState.setup.selectedClubId) || appState.clubs[0];
@@ -1548,6 +1714,7 @@
         startedAt: Date.now(),
         clubId: club.id,
         clubName: club.name,
+        url3d: getClub3DUrl(club),
         optionId: option.id,
         optionLabel: option.label,
         tees: option.tees,
@@ -1628,6 +1795,7 @@
         return "";
       }
 
+      const has3d = !!(game.url3d || getClub3DUrl(game.clubId));
       const numPlayers = game.players.length;
       const isLandscape = window.innerWidth >= 700;
       const visiblePlayers = isLandscape
@@ -1648,10 +1816,15 @@
         <div class="flex-1 flex flex-col w-full">
           <div class="bg-slate-900 text-white sticky top-[56px] z-30 shadow-md border-b border-slate-800">
             <div class="px-3 py-2 flex items-center justify-between gap-2 border-b border-slate-800">
-              <div class="min-w-0 flex-1">
+              <div class="min-w-0 flex-1 flex items-center gap-2">
                 <p class="text-xs sm:text-sm font-extrabold truncate text-slate-100">
                   ${game.clubName} · <span class="text-emerald-400">${game.optionLabel}</span> (Par ${game.parTotal})
                 </p>
+                <button type="button" onclick="openCourse3DModal('${game.clubId}', '${game.clubName.replace(/'/g, "\\'")}')"
+                  title="${has3d ? "Abrir vista 3D en modal" : "Sin enlace 3D asignado"}"
+                  class="btn-3d-sm ${has3d ? "btn-cobalt" : "bg-slate-800 border-slate-700 text-slate-400"} px-2 py-1 rounded-lg font-black text-[10px] shrink-0">
+                  3D
+                </button>
               </div>
 
               ${(!isLandscape && numPlayers > 2) ? `
@@ -2305,13 +2478,12 @@
               </div>
             `}
           </div>
-
         </div>
       `;
     }
 
     // -------------------------------------------------------------------------
-    // PANTALLA AJUSTES (Configuración IA y Firebase protegida por PIN)
+    // PANTALLA AJUSTES
     // -------------------------------------------------------------------------
     let settingsUnlocked = false;
     let settingsPinError = false;
@@ -2542,9 +2714,14 @@
                     class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 transition">
                     <div class="min-w-0 flex-1">
                       <p class="font-black text-sm text-slate-900 truncate">${c.name}</p>
-                      <p class="text-xs text-slate-500 truncate">${c.options.map(o => o.label).join(" · ")}</p>
+                      <p class="text-xs text-slate-500 truncate">${c.options.map(o => o.label).join(" · ")}${getClub3DUrl(c) ? " · 3D ✓" : ""}</p>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
+                      <button type="button" onclick="openCreateCourseModal('${c.id}', '${c.options[0]?.id || ""}')"
+                        class="btn-3d-sm btn-slate px-2.5 py-2 rounded-xl text-xs font-black text-blue-700 flex items-center gap-1" title="Editar campo y enlace 3D">
+                        <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                        <span class="hidden sm:inline">Editar</span>
+                      </button>
                       <button type="button" draggable="true"
                         ondragstart="handleClubDragStart(event, '${c.id}')"
                         ondragend="handleClubDragEnd()"
@@ -2703,10 +2880,76 @@
     }
 
     // =========================================================================
-    // 8. MODAL CREAR CAMPO + ESCÁNER GEMINI CON COMPRESIÓN <CANVAS> Y REVISIÓN
+    // 8. MODAL CREAR / EDITAR CAMPO + ESCÁNER GEMINI
     // =========================================================================
-    function openCreateCourseModal() {
+    function populateExistingCoursesSelect(selectedClubId = "") {
+      const sel = document.getElementById("cf-existing-select");
+      if (!sel) return;
+      sel.innerHTML = `
+        <option value="">-- Modo Crear Campo Nuevo --</option>
+        ${appState.clubs.map(c => `
+          <option value="${c.id}" ${c.id === selectedClubId ? "selected" : ""}>${c.name} (${c.options.map(o => o.label).join(" / ")})</option>
+        `).join("")}
+      `;
+    }
+
+    function resetCourseFormToNew() {
+      editingClubId = null;
+      editingOptionId = null;
+      document.getElementById("cf-existing-select").value = "";
+      document.getElementById("course-modal-title").textContent = "Crear Campo Nuevo";
+      document.getElementById("course-modal-subtitle").textContent = "RFEG, Buscar, Escáner IA o Manual";
+      document.getElementById("cf-save-btn-text").textContent = "Guardar Campo Oficial";
+
+      document.getElementById("cf-club").value = "";
+      document.getElementById("cf-route").value = "";
+      document.getElementById("cf-3d-url").value = "";
+      document.getElementById("cf-cr").value = "71.5";
+      document.getElementById("cf-slope").value = "128";
+      document.getElementById("cf-tees").value = "Amarillas";
+
       formHolesCount = 9;
+      setCourseFormHoles(9);
+      renderCourseFormHolesTable(9);
+    }
+
+    function loadExistingCourseIntoForm(clubId, specificOptionId = null) {
+      if (!clubId) {
+        resetCourseFormToNew();
+        return;
+      }
+      const club = appState.clubs.find(c => c.id === clubId);
+      if (!club) return;
+
+      const opt = (specificOptionId && club.options.find(o => o.id === specificOptionId)) || club.options[0];
+      if (!opt) return;
+
+      editingClubId = club.id;
+      editingOptionId = opt.id;
+
+      document.getElementById("course-modal-title").textContent = `Editar Campo · ${club.name}`;
+      document.getElementById("course-modal-subtitle").textContent = "Modifica datos, enlace 3D y hoyos del recorrido";
+      document.getElementById("cf-save-btn-text").textContent = "Guardar Cambios del Campo";
+
+      document.getElementById("cf-club").value = club.name || "";
+      const cleanRoute = (opt.label || "").replace(/\s*·\s*(9|18)\s*Hoyos$/i, "").trim() || opt.label || "";
+      document.getElementById("cf-route").value = cleanRoute;
+      document.getElementById("cf-3d-url").value = getClub3DUrl(club);
+      document.getElementById("cf-cr").value = opt.cr ?? 71.5;
+      document.getElementById("cf-slope").value = opt.slope ?? 128;
+
+      const teesSelect = document.getElementById("cf-tees");
+      const matchTees = Array.from(teesSelect.options).find(o => o.value.toLowerCase() === String(opt.tees || "").toLowerCase());
+      teesSelect.value = matchTees ? matchTees.value : "Amarillas";
+
+      const count = opt.holesCount === 18 || (opt.holes && opt.holes.length > 9) ? 18 : 9;
+      formHolesCount = count;
+      document.getElementById("form-holes-9").className = `btn-3d-sm ${count === 9 ? "btn-emerald" : "btn-slate"} px-3 py-1 rounded-lg text-xs font-extrabold`;
+      document.getElementById("form-holes-18").className = `btn-3d-sm ${count === 18 ? "btn-emerald" : "btn-slate"} px-3 py-1 rounded-lg text-xs font-extrabold`;
+      renderCourseFormHolesTable(count, opt.holes);
+    }
+
+    function openCreateCourseModal(clubIdToEdit = null, optionIdToEdit = null) {
       compressedAiImages = [];
       latestAiScanResult = null;
       document.getElementById("ai-file-label").textContent = "Seleccionar archivo";
@@ -2714,7 +2957,14 @@
       document.getElementById("ai-image-previews").innerHTML = "";
       document.getElementById("ai-scan-status").classList.add("hidden");
       document.getElementById("ai-review-panel").classList.add("hidden");
-      renderCourseFormHolesTable(9);
+
+      populateExistingCoursesSelect(clubIdToEdit || "");
+
+      if (clubIdToEdit) {
+        loadExistingCourseIntoForm(clubIdToEdit, optionIdToEdit);
+      } else {
+        resetCourseFormToNew();
+      }
 
       const modal = document.getElementById("create-course-modal");
       modal.classList.remove("hidden");
@@ -3044,6 +3294,7 @@ Devuelve únicamente datos ajustados al esquema JSON solicitado.`;
     function saveNewCourseFromModal() {
       const clubName = document.getElementById("cf-club").value.trim();
       const routeLabel = document.getElementById("cf-route").value.trim() || `${formHolesCount} Hoyos`;
+      const url3d = document.getElementById("cf-3d-url").value.trim();
       const cr = parseFloat(document.getElementById("cf-cr").value) || (formHolesCount === 9 ? 35.5 : 71.5);
       const slope = parseInt(document.getElementById("cf-slope").value, 10) || 125;
       const tees = document.getElementById("cf-tees").value;
@@ -3063,9 +3314,46 @@ Devuelve únicamente datos ajustados al esquema JSON solicitado.`;
         });
       }
 
+      const formattedLabel = `${routeLabel} · ${formHolesCount} Hoyos`;
+
+      if (editingClubId) {
+        const clubToEdit = appState.clubs.find(c => c.id === editingClubId);
+        if (clubToEdit) {
+          clubToEdit.name = clubName;
+          clubToEdit.url3d = url3d;
+          const optIdx = clubToEdit.options.findIndex(o => o.id === editingOptionId);
+          const updatedOption = {
+            id: editingOptionId || ("opt_" + Date.now()),
+            label: formattedLabel,
+            holesCount: formHolesCount,
+            tees,
+            cr,
+            slope,
+            holes
+          };
+          if (optIdx >= 0) {
+            clubToEdit.options[optIdx] = updatedOption;
+          } else {
+            clubToEdit.options.push(updatedOption);
+          }
+          if (appState.activeGame && appState.activeGame.clubId === clubToEdit.id) {
+            appState.activeGame.clubName = clubToEdit.name;
+            appState.activeGame.url3d = clubToEdit.url3d;
+          }
+          appState.setup.selectedClubId = clubToEdit.id;
+          appState.setup.selectedOptionId = updatedOption.id;
+          saveStateDual(true);
+          closeCreateCourseModal();
+          showToast(`Campo "${clubName}" actualizado ✓`, "success");
+          if (appState.screen === "course_detail") renderCurrentScreen();
+          else navigateTo("course_detail");
+          return;
+        }
+      }
+
       const newOption = {
         id: "opt_" + Date.now(),
-        label: `${routeLabel} · ${formHolesCount} Hoyos`,
+        label: formattedLabel,
         holesCount: formHolesCount,
         tees,
         cr,
@@ -3075,6 +3363,7 @@ Devuelve únicamente datos ajustados al esquema JSON solicitado.`;
 
       const existingClub = appState.clubs.find(c => c.name.toLowerCase() === clubName.toLowerCase());
       if (existingClub) {
+        existingClub.url3d = url3d || existingClub.url3d || "";
         existingClub.options.push(newOption);
         appState.setup.selectedClubId = existingClub.id;
         appState.setup.selectedOptionId = newOption.id;
@@ -3084,6 +3373,7 @@ Devuelve únicamente datos ajustados al esquema JSON solicitado.`;
           name: clubName,
           city: "España",
           favorite: true,
+          url3d,
           options: [newOption]
         };
         appState.clubs.unshift(newClub);
