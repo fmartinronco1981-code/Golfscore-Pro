@@ -620,6 +620,7 @@
         firebaseUrl: FIREBASE_CONFIG.databaseURL,
         settingsPin: "1234"
       },
+      settingsModalView: "main", // main | courses | players
       firebaseConnected: false
     };
 
@@ -1033,10 +1034,14 @@
             <div class="flex items-center gap-1.5">
               ${[1, 2, 3, 4].map(n => `
                 <button type="button" onclick="setPlayerCount(${n})"
-                  class="btn-3d-sm ${count === n ? "btn-emerald" : "btn-slate"} w-10 h-10 rounded-xl font-black text-sm font-mono flex items-center justify-center">
+                  class="btn-3d-sm ${count === n ? "btn-emerald" : "btn-slate"} w-9 h-9 sm:w-10 sm:h-10 rounded-xl font-black text-sm font-mono flex items-center justify-center">
                   ${n}
                 </button>
               `).join("")}
+              <button type="button" onclick="openFavPlayersModal(1)" title="Elegir jugadores favoritos"
+                class="btn-3d-sm btn-amber w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center">
+                <i data-lucide="star" class="w-4 h-4 fill-current text-slate-950"></i>
+              </button>
             </div>
 
             <button type="button" onclick="navigateTo('home')" class="btn-3d-sm btn-slate px-3 py-2 rounded-xl font-black text-xs flex items-center gap-1">
@@ -2390,14 +2395,160 @@
       });
     }
 
+    function setSettingsView(viewName) {
+      appState.settingsModalView = viewName;
+      renderCurrentScreen();
+    }
+
+    function addFavoriteFromSettings() {
+      const nameEl = document.getElementById("set-fav-name");
+      const hcpEl = document.getElementById("set-fav-hcp");
+      const name = (nameEl ? nameEl.value : "").trim();
+      const hcp = parseFloat(hcpEl ? hcpEl.value : "18.0");
+      if (!name) {
+        showToast("Escribe el nombre del jugador favorito", "warning");
+        return;
+      }
+      const cleanHcp = isNaN(hcp) ? 18.0 : hcp;
+      const existing = appState.favoritePlayers.find(f => f.name.toLowerCase() === name.toLowerCase());
+      if (existing) {
+        existing.hcpIndex = cleanHcp;
+        showToast(`Hándicap actualizado para ${existing.name}`, "success");
+      } else {
+        appState.favoritePlayers.push({
+          id: "fav_" + Date.now(),
+          name,
+          hcpIndex: cleanHcp,
+          stats: { playedTogether: 0, userWins: 0, playerWins: 0, ties: 0, totalPts: 0, bestScore: null }
+        });
+        showToast(`${name} añadido a jugadores favoritos ★`, "success");
+      }
+      saveStateDual(true);
+      renderCurrentScreen();
+    }
+
+    function editFavoriteHcpFromSettings(favId, newHcpVal) {
+      const fav = appState.favoritePlayers.find(f => f.id === favId);
+      if (!fav) return;
+      const parsed = parseFloat(newHcpVal);
+      fav.hcpIndex = isNaN(parsed) ? fav.hcpIndex : parsed;
+      saveStateDual(true);
+      showToast(`HCP de ${fav.name} actualizado`, "success");
+      renderCurrentScreen();
+    }
+
     function renderSettingsScreen() {
+      const view = appState.settingsModalView || "main";
+
+      if (view === "courses") {
+        return `
+          <div class="flex-1 p-4 sm:p-6 max-w-2xl mx-auto w-full space-y-5">
+            <div class="flex items-center justify-between gap-2">
+              <button type="button" onclick="setSettingsView('main')" class="btn-3d-sm btn-slate px-4 py-2.5 rounded-xl font-black text-xs flex items-center gap-1.5">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i> AJUSTES
+              </button>
+              <span class="text-xs font-black uppercase tracking-wider text-emerald-700">Gestionar Campos</span>
+            </div>
+
+            <div class="card-3d p-4 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="font-black text-sm uppercase tracking-wider text-slate-700">Clubes Registrados (${appState.clubs.length})</h3>
+                <button type="button" onclick="openCreateCourseModal()" class="btn-3d-sm btn-emerald px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-1.5">
+                  <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                  <span>Crear Campo</span>
+                </button>
+              </div>
+              <div class="space-y-2">
+                ${appState.clubs.map(c => `
+                  <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                      <p class="font-black text-sm text-slate-900 truncate">${c.name}</p>
+                      <p class="text-xs text-slate-500 truncate">${c.options.map(o => o.label).join(" · ")}</p>
+                    </div>
+                    <button type="button" onclick="deleteClubFromSettings('${c.id}')" class="btn-3d-sm btn-slate p-2 rounded-xl text-rose-600 shrink-0" title="Eliminar">
+                      <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (view === "players") {
+        return `
+          <div class="flex-1 p-4 sm:p-6 max-w-2xl mx-auto w-full space-y-5">
+            <div class="flex items-center justify-between gap-2">
+              <button type="button" onclick="setSettingsView('main')" class="btn-3d-sm btn-slate px-4 py-2.5 rounded-xl font-black text-xs flex items-center gap-1.5">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i> AJUSTES
+              </button>
+              <span class="text-xs font-black uppercase tracking-wider text-blue-700">Gestionar Jugadores</span>
+            </div>
+
+            <div class="card-3d p-4 space-y-3">
+              <h3 class="font-black text-sm uppercase tracking-wider text-slate-700">Nuevo Jugador Favorito</h3>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div class="sm:col-span-2">
+                  <input id="set-fav-name" type="text" placeholder="Nombre del jugador"
+                    class="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 font-bold text-sm focus:border-blue-500 outline-none" />
+                </div>
+                <div>
+                  <input id="set-fav-hcp" type="number" step="0.1" value="18.0" placeholder="HCP"
+                    class="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 font-mono font-black text-sm focus:border-blue-500 outline-none" />
+                </div>
+              </div>
+              <button type="button" onclick="addFavoriteFromSettings()" class="btn-3d-sm btn-cobalt w-full py-2.5 rounded-xl font-black text-xs flex items-center justify-center gap-1.5">
+                <i data-lucide="user-plus" class="w-4 h-4"></i>
+                <span>Añadir Jugador Favorito</span>
+              </button>
+            </div>
+
+            <div class="card-3d p-4 space-y-3">
+              <h3 class="font-black text-sm uppercase tracking-wider text-slate-700">Jugadores Favoritos (${appState.favoritePlayers.length})</h3>
+              ${appState.favoritePlayers.length === 0 ? `
+                <p class="text-xs text-slate-500 py-3 text-center font-semibold">No hay jugadores favoritos registrados.</p>
+              ` : `
+                <div class="space-y-2">
+                  ${appState.favoritePlayers.map(fp => `
+                    <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                      <div class="min-w-0 flex-1">
+                        <p class="font-black text-sm text-slate-900 truncate">${fp.name}</p>
+                        <p class="text-[11px] text-slate-500">Partidas juntos: ${fp.stats?.playedTogether || 0}</p>
+                      </div>
+                      <input type="number" step="0.1" value="${fp.hcpIndex}" title="Editar HCP"
+                        onchange="editFavoriteHcpFromSettings('${fp.id}', this.value)"
+                        class="w-20 px-2 py-1.5 rounded-xl border-2 border-slate-200 bg-white font-mono font-black text-xs text-right" />
+                      <button type="button" onclick="deleteFavoritePlayer('${fp.id}')" class="btn-3d-sm btn-slate p-2 rounded-xl text-rose-600 shrink-0" title="Eliminar">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                      </button>
+                    </div>
+                  `).join("")}
+                </div>
+              `}
+            </div>
+          </div>
+        `;
+      }
+
       return `
         <div class="flex-1 p-4 sm:p-6 max-w-2xl mx-auto w-full space-y-5">
           <div class="flex items-center justify-between">
-            <button type="button" onclick="settingsUnlocked = false; settingsPinError = false; navigateTo('home')" class="btn-3d-sm btn-slate px-4 py-2.5 rounded-xl font-black text-xs flex items-center gap-1.5">
+            <button type="button" onclick="settingsUnlocked = false; settingsPinError = false; appState.settingsModalView = 'main'; navigateTo('home')" class="btn-3d-sm btn-slate px-4 py-2.5 rounded-xl font-black text-xs flex items-center gap-1.5">
               <i data-lucide="arrow-left" class="w-4 h-4"></i> INICIO
             </button>
             <span class="text-xs font-black uppercase tracking-wider text-slate-600">Ajustes del Sistema</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <button type="button" onclick="setSettingsView('courses')" class="btn-3d btn-emerald py-3.5 px-4 rounded-2xl font-black text-sm flex items-center justify-center gap-2">
+              <i data-lucide="map-pin" class="w-4 h-4"></i>
+              <span>Campos</span>
+            </button>
+            <button type="button" onclick="setSettingsView('players')" class="btn-3d btn-cobalt py-3.5 px-4 rounded-2xl font-black text-sm flex items-center justify-center gap-2">
+              <i data-lucide="users" class="w-4 h-4"></i>
+              <span>Jugadores</span>
+            </button>
           </div>
 
           <div class="card-3d p-4 space-y-3">
@@ -2445,26 +2596,6 @@
                 </button>
               </div>
             `}
-          </div>
-
-          <div class="card-3d p-4 space-y-3">
-            <div class="flex items-center justify-between">
-              <h3 class="font-black text-sm uppercase tracking-wider text-slate-700">Clubes Registrados (${appState.clubs.length})</h3>
-              <button type="button" onclick="openCreateCourseModal()" class="btn-3d-sm btn-cobalt px-3 py-1.5 rounded-xl text-xs font-black">+ Añadir Campo</button>
-            </div>
-            <div class="space-y-2">
-              ${appState.clubs.map(c => `
-                <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
-                  <div>
-                    <p class="font-black text-sm text-slate-900">${c.name}</p>
-                    <p class="text-xs text-slate-500">${c.options.map(o => o.label).join(" · ")}</p>
-                  </div>
-                  <button type="button" onclick="deleteClubFromSettings('${c.id}')" class="btn-3d-sm btn-slate p-2 rounded-xl text-rose-600">
-                    <i data-lucide="trash-2" class="w-4 h-4"></i>
-                  </button>
-                </div>
-              `).join("")}
-            </div>
           </div>
         </div>
       `;
