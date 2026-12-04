@@ -1699,9 +1699,11 @@
                         ${p.playingHcp >= 0 ? "+" + p.playingHcp : p.playingHcp}
                       </span>
                     </div>
-                    <div class="flex items-center justify-between mt-1.5 text-[11px]">
-                      <span class="text-slate-400 font-bold">Golpes: <strong class="text-white font-mono text-xs">${totals.totalGross}</strong></span>
-                      <span class="text-amber-400 font-mono font-black text-xs">${totals.totalPts} pts</span>
+                    <div class="flex items-center justify-between gap-1 mt-1.5 text-[11px]">
+                      <span class="text-slate-300 font-bold">Golpes: <strong class="text-white font-mono text-xs">${totals.totalGross}</strong></span>
+                      <span class="px-1.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/40 text-amber-300 font-mono font-black text-[11px]">
+                        ${totals.totalPts} pts Stb
+                      </span>
                     </div>
                   </div>
                 `;
@@ -1731,29 +1733,34 @@
                   return `
                     <div class="p-2 flex flex-col justify-between gap-1.5">
                       <div class="flex items-center justify-between">
-                        <div class="flex items-center gap-1.5">
-                          <span class="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 font-mono font-black text-[10px]">
+                        <div class="flex items-center gap-1 flex-wrap">
+                          <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-mono font-black text-[10px]">
                             ${extraStrokes >= 0 ? "+" + extraStrokes : extraStrokes}
                           </span>
                           <span class="text-[11px] font-bold text-slate-600">Obj:<strong class="text-slate-900">${objective}</strong></span>
-                          ${gross > 0 ? `<span class="text-[10px] font-black text-amber-600 font-mono">${pts}p</span>` : ""}
+                          <span class="px-1.5 py-0.5 rounded font-mono font-black text-[10px] ${gross > 0 ? (pts >= 3 ? 'bg-emerald-600 text-white' : pts === 2 ? 'bg-amber-100 text-amber-800 border border-amber-300' : pts === 1 ? 'bg-slate-200 text-slate-800' : 'bg-rose-100 text-rose-700') : 'bg-slate-100 text-slate-400'}">
+                            ${gross > 0 ? `${pts} pts` : '0 pts'}
+                          </span>
                         </div>
                         <button type="button" onclick="resetHoleScore(${idx}, ${hIdx})" title="Borrar hoyo"
-                          class="w-5 h-5 rounded-md bg-slate-100 hover:bg-rose-100 text-slate-400 hover:text-rose-600 font-bold text-xs flex items-center justify-center">
-                          −
+                          class="w-5 h-5 rounded-md bg-slate-100 hover:bg-rose-100 text-slate-400 hover:text-rose-600 font-bold text-xs flex items-center justify-center shrink-0">
+                          ×
                         </button>
                       </div>
 
                       <div class="grid grid-cols-3 gap-1.5 items-center">
                         <button type="button" onclick="changeHoleScore(${idx}, ${hIdx}, -1)"
-                          class="btn-3d-sm btn-slate h-10 rounded-xl font-black text-lg flex items-center justify-center text-slate-700">
+                          class="btn-3d-sm btn-slate h-11 rounded-xl font-black text-lg flex items-center justify-center text-slate-700">
                           −
                         </button>
-                        <div class="h-10 rounded-xl border-2 ${scoreStyle} flex items-center justify-center font-mono text-base shadow-inner">
-                          ${gross > 0 ? gross : "−"}
+                        <div class="h-11 rounded-xl border-2 ${scoreStyle} flex flex-col items-center justify-center font-mono shadow-inner leading-none px-1">
+                          <span class="text-base font-black">${gross > 0 ? gross : "−"}</span>
+                          <span class="text-[9px] font-extrabold mt-0.5 opacity-85">
+                            ${gross > 0 ? `${pts} pt${pts === 1 ? "" : "s"}` : "− pts"}
+                          </span>
                         </div>
                         <button type="button" onclick="changeHoleScore(${idx}, ${hIdx}, 1)"
-                          class="btn-3d-sm btn-emerald h-10 rounded-xl font-black text-lg flex items-center justify-center">
+                          class="btn-3d-sm btn-emerald h-11 rounded-xl font-black text-lg flex items-center justify-center">
                           +
                         </button>
                       </div>
@@ -1762,6 +1769,30 @@
                 }).join("")}
               </div>
             `).join("")}
+          </div>
+
+          <div class="sticky bottom-0 z-20 bg-slate-950 text-white border-t border-slate-800 shadow-[0_-4px_12px_rgba(0,0,0,0.2)]">
+            <div class="grid ${gridColsClass} divide-x divide-slate-800">
+              <div class="p-2 flex flex-col items-center justify-center text-center bg-slate-900">
+                <span class="text-[10px] font-black tracking-wider text-amber-400">TOTAL</span>
+                <span class="text-[10px] font-bold text-slate-400">Par ${game.parTotal}</span>
+              </div>
+              ${visiblePlayers.map(({ p }) => {
+                const totals = computePlayerGameTotals(game, p);
+                return `
+                  <div class="p-2 flex items-center justify-between gap-1.5">
+                    <div class="flex flex-col">
+                      <span class="text-[9px] uppercase font-bold text-slate-400">Golpes</span>
+                      <span class="font-mono font-black text-sm text-white">${totals.totalGross}</span>
+                    </div>
+                    <div class="flex flex-col items-end">
+                      <span class="text-[9px] uppercase font-bold text-amber-400/90">Stableford</span>
+                      <span class="font-mono font-black text-sm text-amber-400">${totals.totalPts} pts</span>
+                    </div>
+                  </div>
+                `;
+              }).join("")}
+            </div>
           </div>
         </div>
       `;
