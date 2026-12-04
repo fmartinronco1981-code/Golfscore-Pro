@@ -1038,9 +1038,10 @@
                   ${n}
                 </button>
               `).join("")}
-              <button type="button" onclick="openFavPlayersModal(1)" title="Elegir jugadores favoritos"
-                class="btn-3d-sm btn-amber w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center">
-                <i data-lucide="star" class="w-4 h-4 fill-current text-slate-950"></i>
+              <button type="button" onclick="openFavPlayersModal(1)" title="Elegir jugadores favoritos y frecuentes"
+                class="btn-3d-sm btn-amber h-9 sm:h-10 px-2.5 rounded-xl flex items-center justify-center gap-1 text-[11px] font-black text-slate-950 whitespace-nowrap">
+                <i data-lucide="star" class="w-3.5 h-3.5 fill-current text-slate-950 shrink-0"></i>
+                <span>FAVORITOS Y FRECUENTES</span>
               </button>
             </div>
 
@@ -1115,8 +1116,8 @@
       activeFavTargetSlot = slotIdx;
       const modal = document.getElementById("fav-players-modal");
       const currentSlotPlayer = appState.setup.players[slotIdx] || appState.setup.players[1];
-      document.getElementById("fav-modal-title").textContent = slotIdx ? `Seleccionar para J${slotIdx + 1}` : "Jugadores Favoritos";
-      document.getElementById("fav-modal-subtitle").textContent = "Carga un jugador habitual o guarda el actual en favoritos";
+      document.getElementById("fav-modal-title").textContent = slotIdx ? `Favoritos y Frecuentes · J${slotIdx + 1}` : "Favoritos y Frecuentes";
+      document.getElementById("fav-modal-subtitle").textContent = "Carga un jugador favorito o frecuente con sus estadísticas";
 
       renderFavPlayersModalBody(currentSlotPlayer);
       modal.classList.remove("hidden");
@@ -2302,27 +2303,6 @@
             `}
           </div>
 
-          <div class="card-3d p-4 space-y-3">
-            <h3 class="font-black text-sm uppercase tracking-wider text-slate-700 flex items-center gap-2">
-              <i data-lucide="star" class="w-4 h-4 text-amber-500 fill-current"></i> Jugadores Frecuentes
-            </h3>
-            <div class="space-y-2">
-              ${appState.favoritePlayers.map(fp => {
-                const st = fp.stats || { playedTogether: 0, userWins: 0, playerWins: 0, ties: 0, totalPts: 0 };
-                return `
-                  <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-                    <div>
-                      <p class="font-black text-sm text-slate-900">${fp.name} <span class="text-xs font-mono text-blue-600">(HCP ${fp.hcpIndex})</span></p>
-                      <p class="text-[11px] font-semibold text-slate-500">Partidas juntos: ${st.playedTogether} · Balance Tú/Él: ${st.userWins} - ${st.playerWins}</p>
-                    </div>
-                    <span class="px-2.5 py-1 rounded-xl bg-amber-100 text-amber-900 font-mono font-black text-xs">
-                      ${st.playedTogether > 0 ? (st.totalPts / st.playedTogether).toFixed(1) + " pts" : "Nuevo"}
-                    </span>
-                  </div>
-                `;
-              }).join("")}
-            </div>
-          </div>
         </div>
       `;
     }
@@ -2621,11 +2601,17 @@
                 <p class="text-xs text-slate-500 py-3 text-center font-semibold">No hay jugadores favoritos registrados.</p>
               ` : `
                 <div class="space-y-2">
-                  ${appState.favoritePlayers.map(fp => `
+                  ${appState.favoritePlayers.map(fp => {
+                    const st = fp.stats || { playedTogether: 0, userWins: 0, playerWins: 0, ties: 0, totalPts: 0, bestScore: null };
+                    const avgPts = st.playedTogether > 0 ? (st.totalPts / st.playedTogether).toFixed(1) + " pts" : "Nuevo";
+                    return `
                     <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
                       <div class="min-w-0 flex-1">
-                        <p class="font-black text-sm text-slate-900 truncate">${fp.name}</p>
-                        <p class="text-[11px] text-slate-500">Partidas juntos: ${fp.stats?.playedTogether || 0}</p>
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                          <p class="font-black text-sm text-slate-900 truncate">${fp.name}</p>
+                          <span class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900 font-mono font-black text-[10px]">${avgPts}</span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 font-semibold">Partidas juntos: ${st.playedTogether} · Balance Tú/Él: ${st.userWins} - ${st.playerWins}</p>
                       </div>
                       <input type="number" step="0.1" value="${fp.hcpIndex}" title="Editar HCP"
                         onchange="editFavoriteHcpFromSettings('${fp.id}', this.value)"
@@ -2634,7 +2620,8 @@
                         <i data-lucide="trash-2" class="w-4 h-4"></i>
                       </button>
                     </div>
-                  `).join("")}
+                  `;
+                  }).join("")}
                 </div>
               `}
             </div>
