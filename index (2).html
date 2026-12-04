@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
   <title>GolfScore Pro - Tarjeta Oficial 3D</title>
 
   <!-- Tailwind CSS -->
@@ -53,9 +53,8 @@
     }
 
     .no-scroll-screen {
-      height: calc(100dvh - 56px);
-      max-height: calc(100dvh - 56px);
-      overflow: hidden;
+      min-height: calc(100dvh - 56px);
+      overflow-y: auto;
     }
 
     /* Botones 3D táctiles con relieve físico */
@@ -621,7 +620,8 @@
         settingsPin: "1234"
       },
       settingsModalView: "main", // main | courses | players
-      firebaseConnected: false
+      firebaseConnected: false,
+      updatedAt: 0
     };
 
     let db = null;
@@ -643,6 +643,7 @@
           if (parsed.favoritePlayers) appState.favoritePlayers = parsed.favoritePlayers;
           if (parsed.history) appState.history = parsed.history;
           if (parsed.activeGame) appState.activeGame = parsed.activeGame;
+          if (typeof parsed.updatedAt === "number") appState.updatedAt = parsed.updatedAt;
           if (parsed.settings) {
             appState.settings = {
               ...appState.settings,
@@ -672,6 +673,8 @@
           settingsPin: (appState.settings.settingsPin || "1234").trim()
         };
         appState.settings = cleanSettings;
+        const nowTs = Date.now();
+        appState.updatedAt = nowTs;
         const snapshot = {
           profile: appState.profile,
           clubs: appState.clubs,
@@ -679,7 +682,7 @@
           history: appState.history,
           activeGame: appState.activeGame,
           settings: cleanSettings,
-          updatedAt: Date.now()
+          updatedAt: nowTs
         };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
 
@@ -689,7 +692,7 @@
             campos: appState.clubs,
             jugadores: appState.favoritePlayers,
             historial: appState.history,
-            updatedAt: Date.now()
+            updatedAt: nowTs
           }).catch(err => {
             console.warn("Sincronización diferida Firebase:", err.message);
           });
@@ -720,6 +723,10 @@
             saveStateDual(true);
             return;
           }
+          const cloudTs = Number(cloud.updatedAt) || 0;
+          if (cloudTs && appState.updatedAt && cloudTs < appState.updatedAt) {
+            return;
+          }
           let changed = false;
           if (cloud.perfil && cloud.perfil.name) {
             appState.profile = cloud.perfil;
@@ -739,9 +746,14 @@
             appState.history = cloud.historial;
             changed = true;
           }
+          if (cloudTs) {
+            appState.updatedAt = Math.max(appState.updatedAt || 0, cloudTs);
+          }
           if (changed) {
             saveStateDual(false);
-            if (["home", "courses", "course_detail", "start_match", "profile"].includes(appState.screen)) {
+            const activeTag = document.activeElement && document.activeElement.tagName;
+            const isEditing = ["INPUT", "TEXTAREA", "SELECT"].includes(activeTag);
+            if (!isEditing && ["home", "courses", "course_detail", "start_match", "profile"].includes(appState.screen)) {
               renderCurrentScreen();
             }
           }
@@ -792,7 +804,8 @@
       if (holesCount === 9) {
         const base = Math.floor(Math.abs(playingHcp) / 9);
         const rem = Math.abs(playingHcp) % 9;
-        const rank = holeHcpIndex > 9 ? Math.ceil(holeHcpIndex / 2) : holeHcpIndex;
+        const normalizedHcp = Number(holeHcpIndex) || 1;
+        const rank = normalizedHcp > 9 ? (((normalizedHcp - 1) % 9) + 1) : normalizedHcp;
         const extra = rank <= rem ? 1 : 0;
         const total = base + extra;
         return playingHcp > 0 ? total : -total;
