@@ -1038,10 +1038,15 @@
                   ${n}
                 </button>
               `).join("")}
-              <button type="button" onclick="openFavPlayersModal(1)" title="Elegir jugadores favoritos y frecuentes"
-                class="btn-3d-sm btn-amber h-9 sm:h-10 px-2.5 rounded-xl flex items-center justify-center gap-1 text-[11px] font-black text-slate-950 whitespace-nowrap">
+              <button type="button" onclick="openFavPlayersModal(1, 'favorites')" title="Jugadores favoritos"
+                class="btn-3d-sm btn-amber h-9 sm:h-10 px-2 rounded-xl flex items-center justify-center gap-1 text-[10px] sm:text-[11px] font-black text-slate-950 whitespace-nowrap">
                 <i data-lucide="star" class="w-3.5 h-3.5 fill-current text-slate-950 shrink-0"></i>
-                <span>FAVORITOS Y FRECUENTES</span>
+                <span>FAVORITOS</span>
+              </button>
+              <button type="button" onclick="openFavPlayersModal(1, 'frequent')" title="Jugadores frecuentes"
+                class="btn-3d-sm btn-cobalt h-9 sm:h-10 px-2 rounded-xl flex items-center justify-center gap-1 text-[10px] sm:text-[11px] font-black text-white whitespace-nowrap">
+                <i data-lucide="users" class="w-3.5 h-3.5 text-white shrink-0"></i>
+                <span>FRECUENTES</span>
               </button>
             </div>
 
@@ -1112,12 +1117,18 @@
     // -------------------------------------------------------------------------
     // MODAL DE JUGADORES FAVORITOS Y SUS ESTADÍSTICAS ACUMULADAS
     // -------------------------------------------------------------------------
-    function openFavPlayersModal(slotIdx) {
+    let activeFavModalTab = "favorites";
+
+    function openFavPlayersModal(slotIdx, mode = "favorites") {
       activeFavTargetSlot = slotIdx;
+      activeFavModalTab = mode === "frequent" ? "frequent" : "favorites";
       const modal = document.getElementById("fav-players-modal");
       const currentSlotPlayer = appState.setup.players[slotIdx] || appState.setup.players[1];
-      document.getElementById("fav-modal-title").textContent = slotIdx ? `Favoritos y Frecuentes · J${slotIdx + 1}` : "Favoritos y Frecuentes";
-      document.getElementById("fav-modal-subtitle").textContent = "Carga un jugador favorito o frecuente con sus estadísticas";
+      const label = activeFavModalTab === "frequent" ? "Frecuentes" : "Favoritos";
+      document.getElementById("fav-modal-title").textContent = slotIdx ? `${label} · J${slotIdx + 1}` : label;
+      document.getElementById("fav-modal-subtitle").textContent = activeFavModalTab === "frequent"
+        ? "Jugadores con historial de partidas jugadas contigo"
+        : "Selecciona o guarda tus jugadores favoritos";
 
       renderFavPlayersModalBody(currentSlotPlayer);
       modal.classList.remove("hidden");
@@ -1184,8 +1195,12 @@
 
     function renderFavPlayersModalBody(currentSlotPlayer) {
       const body = document.getElementById("fav-players-modal-body");
+      const list = activeFavModalTab === "frequent"
+        ? [...appState.favoritePlayers].filter(fp => (fp.stats?.playedTogether || 0) > 0).sort((a, b) => (b.stats?.playedTogether || 0) - (a.stats?.playedTogether || 0))
+        : appState.favoritePlayers;
+
       body.innerHTML = `
-        ${currentSlotPlayer && !currentSlotPlayer.isMain ? `
+        ${activeFavModalTab === "favorites" && currentSlotPlayer && !currentSlotPlayer.isMain ? `
           <div class="card-3d p-3.5 bg-amber-50 border-amber-300 flex items-center justify-between gap-2">
             <div>
               <span class="text-[10px] font-black uppercase text-amber-800">Jugador actual en J${activeFavTargetSlot + 1}</span>
@@ -1198,9 +1213,9 @@
         ` : ""}
 
         <div class="space-y-2.5">
-          ${appState.favoritePlayers.length === 0 ? `
-            <p class="text-center text-sm text-slate-500 py-6 font-medium">Aún no tienes jugadores frecuentes guardados.</p>
-          ` : appState.favoritePlayers.map(fp => {
+          ${list.length === 0 ? `
+            <p class="text-center text-sm text-slate-500 py-6 font-medium">${activeFavModalTab === "frequent" ? "Aún no has jugado partidas registradas con compañeros." : "Aún no tienes jugadores favoritos guardados."}</p>
+          ` : list.map(fp => {
             const st = fp.stats || { playedTogether: 0, userWins: 0, playerWins: 0, ties: 0, totalPts: 0, bestScore: null };
             const avgPts = st.playedTogether > 0 ? (st.totalPts / st.playedTogether).toFixed(1) : "—";
             return `
