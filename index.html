@@ -374,7 +374,6 @@
       messagingSenderId: "450526917457",
       appId: "1:450526917457:web:5c88a7efa1eb79e2a39970"
     };
-
     const STORAGE_KEY = "golfscore_pro_v5_state";
 
     // =========================================================================
@@ -617,7 +616,7 @@
       summarySelectedPlayerIdx: 0,
       liveColumnOffset: 0,
       settings: {
-        geminiApiKey: DEFAULT_GEMINI_KEY,
+        geminiApiKey: "",
         firebaseUrl: FIREBASE_CONFIG.databaseURL
       },
       firebaseConnected: false
@@ -739,8 +738,6 @@
             if (["home", "courses", "course_detail", "start_match", "profile"].includes(appState.screen)) {
               renderCurrentScreen();
             }
-          } else {
-            updateSyncBadge();
           }
         });
       } catch (e) {
@@ -2796,11 +2793,25 @@ Devuelve únicamente datos ajustados al esquema JSON solicitado.`;
     // =========================================================================
     // 9. INICIALIZACIÓN AL CARGAR LA PÁGINA
     // =========================================================================
-    window.onload = function () {
-      loadLocalState();
-      renderCurrentScreen();
-      initFirebaseSync();
-    };
+    function bootGolfScorePro() {
+      try {
+        loadLocalState();
+        renderCurrentScreen();
+        initFirebaseSync();
+      } catch (err) {
+        console.error("Error inicializando GolfScore Pro:", err);
+        const root = document.getElementById("app-root");
+        if (root) {
+          root.innerHTML = `<div class="p-6 max-w-xl mx-auto"><div class="card-3d p-4 text-rose-700 font-bold text-sm">Error al iniciar: ${err.message}</div></div>`;
+        }
+      }
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", bootGolfScorePro);
+    } else {
+      bootGolfScorePro();
+    }
   </script>
 </body>
 </html>
