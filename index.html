@@ -2601,7 +2601,7 @@
 
       statusBox.classList.remove("hidden");
       reviewPanel.classList.add("hidden");
-      statusBox.innerHTML = `<span class="text-amber-800">⏳ Analizando con Gemini 2.5 Flash...</span>`;
+      statusBox.innerHTML = `<span class="text-amber-800">⏳ Analizando con Gemini 3.5 Flash-Lite...</span>`;
 
       const prompt = `Analiza estas imágenes de una tarjeta de golf, marcador o recorrido (pueden ser 1 o 2 imágenes).
 Extrae:
@@ -2657,7 +2657,7 @@ Devuelve únicamente datos ajustados al esquema JSON solicitado.`;
           });
         });
 
-        const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
+        const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
         const response = await fetch(endpoint, {
           method: "POST",
           headers: {
