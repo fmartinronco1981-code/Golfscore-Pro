@@ -374,7 +374,7 @@
       messagingSenderId: "450526917457",
       appId: "1:450526917457:web:5c88a7efa1eb79e2a39970"
     };
-    const STORAGE_KEY = "golfscore_pro_v5_state";
+    const STORAGE_KEY = "golfscore_pro_v6_state";
 
     // =========================================================================
     // 2. DATOS PRECARGADOS REALES DE LOS 4 CLUBES DE MADRID / SEGOVIA
@@ -617,7 +617,8 @@
       liveColumnOffset: 0,
       settings: {
         geminiApiKey: "",
-        firebaseUrl: FIREBASE_CONFIG.databaseURL
+        firebaseUrl: FIREBASE_CONFIG.databaseURL,
+        settingsPin: "1234"
       },
       firebaseConnected: false
     };
@@ -633,7 +634,7 @@
     // =========================================================================
     function loadLocalState() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("golfscore_pro_v4_state") || localStorage.getItem("golfscore_pro_v3_state");
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("golfscore_pro_v5_state") || localStorage.getItem("golfscore_pro_v4_state") || localStorage.getItem("golfscore_pro_v3_state");
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed.profile) appState.profile = parsed.profile;
@@ -648,7 +649,10 @@
               geminiApiKey: typeof parsed.settings.geminiApiKey === "string" ? parsed.settings.geminiApiKey.trim() : "",
               firebaseUrl: typeof parsed.settings.firebaseUrl === "string" && parsed.settings.firebaseUrl.trim()
                 ? parsed.settings.firebaseUrl.trim()
-                : FIREBASE_CONFIG.databaseURL
+                : FIREBASE_CONFIG.databaseURL,
+              settingsPin: typeof parsed.settings.settingsPin === "string" && parsed.settings.settingsPin.trim()
+                ? parsed.settings.settingsPin.trim()
+                : "1234"
             };
           }
           appState.setup.players[0].name = appState.profile.name;
@@ -663,7 +667,8 @@
       try {
         const cleanSettings = {
           geminiApiKey: (appState.settings.geminiApiKey || "").trim(),
-          firebaseUrl: (appState.settings.firebaseUrl || FIREBASE_CONFIG.databaseURL).trim()
+          firebaseUrl: (appState.settings.firebaseUrl || FIREBASE_CONFIG.databaseURL).trim(),
+          settingsPin: (appState.settings.settingsPin || "1234").trim()
         };
         appState.settings = cleanSettings;
         const snapshot = {
@@ -2318,13 +2323,51 @@
     }
 
     // -------------------------------------------------------------------------
-    // PANTALLA AJUSTES
+    // PANTALLA AJUSTES (Configuración IA y Firebase protegida por PIN)
     // -------------------------------------------------------------------------
+    let settingsUnlocked = false;
+    let settingsPinError = false;
+
+    function toggleConfigIaFirebase() {
+      if (settingsUnlocked) {
+        settingsUnlocked = false;
+        settingsPinError = false;
+        renderCurrentScreen();
+        return;
+      }
+      const pinInput = document.getElementById("set-pin-input");
+      const entered = (pinInput ? pinInput.value : "").trim();
+      const expected = (appState.settings.settingsPin || "1234").trim();
+      if (entered === expected) {
+        settingsUnlocked = true;
+        settingsPinError = false;
+        showToast("Configuración IA y Firebase desbloqueada ✓", "success");
+        renderCurrentScreen();
+      } else {
+        settingsPinError = true;
+        showToast("Contraseña incorrecta", "error");
+        renderCurrentScreen();
+        const retryInput = document.getElementById("set-pin-input");
+        if (retryInput) {
+          retryInput.focus();
+          retryInput.select();
+        }
+      }
+    }
+
     function saveSettingsScreen() {
-      const apiKey = document.getElementById("set-gemini-key").value.trim();
-      const fbUrl = document.getElementById("set-fb-url").value.trim();
-      appState.settings.geminiApiKey = apiKey;
-      appState.settings.firebaseUrl = fbUrl || FIREBASE_CONFIG.databaseURL;
+      const fbUrlEl = document.getElementById("set-fb-url");
+      if (fbUrlEl) {
+        appState.settings.firebaseUrl = fbUrlEl.value.trim() || FIREBASE_CONFIG.databaseURL;
+      }
+      const apiKeyEl = document.getElementById("set-gemini-key");
+      if (apiKeyEl) {
+        appState.settings.geminiApiKey = apiKeyEl.value.trim();
+      }
+      const newPinEl = document.getElementById("set-new-pin");
+      if (newPinEl && newPinEl.value.trim()) {
+        appState.settings.settingsPin = newPinEl.value.trim();
+      }
       saveStateDual(true);
       showToast("Ajustes guardados ✓", "success");
     }
@@ -2351,25 +2394,57 @@
       return `
         <div class="flex-1 p-4 sm:p-6 max-w-2xl mx-auto w-full space-y-5">
           <div class="flex items-center justify-between">
-            <button type="button" onclick="navigateTo('home')" class="btn-3d-sm btn-slate px-4 py-2.5 rounded-xl font-black text-xs flex items-center gap-1.5">
+            <button type="button" onclick="settingsUnlocked = false; settingsPinError = false; navigateTo('home')" class="btn-3d-sm btn-slate px-4 py-2.5 rounded-xl font-black text-xs flex items-center gap-1.5">
               <i data-lucide="arrow-left" class="w-4 h-4"></i> INICIO
             </button>
             <span class="text-xs font-black uppercase tracking-wider text-slate-600">Ajustes del Sistema</span>
           </div>
 
           <div class="card-3d p-4 space-y-3">
-            <h3 class="font-black text-sm uppercase tracking-wider text-slate-700">Conexión IA (Gemini) y Firebase</h3>
-            <div>
-              <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">Google AI Studio API Key (Escáner Tarjetas / Marcadores)</label>
-              <input id="set-gemini-key" type="text" value="${appState.settings.geminiApiKey}" class="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 font-mono text-xs" />
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-black text-sm uppercase tracking-wider text-slate-700 flex items-center gap-2">
+                <i data-lucide="${settingsUnlocked ? "unlock" : "lock"}" class="w-4 h-4 ${settingsUnlocked ? "text-emerald-600" : "text-amber-600"}"></i>
+                <span>Configuración IA y Firebase</span>
+              </h3>
+              ${settingsUnlocked ? `
+                <button type="button" onclick="toggleConfigIaFirebase()" class="btn-3d-sm btn-slate px-3 py-1 rounded-lg text-[11px] font-black text-slate-700">
+                  Ocultar
+                </button>
+              ` : ""}
             </div>
-            <div>
-              <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">Firebase Realtime Database URL (/golf_app)</label>
-              <input id="set-fb-url" type="text" value="${appState.settings.firebaseUrl}" class="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 font-mono text-xs" />
-            </div>
-            <button type="button" onclick="saveSettingsScreen()" class="btn-3d-sm btn-emerald w-full py-2.5 rounded-xl font-black text-xs">
-              Guardar Configuración
-            </button>
+
+            ${!settingsUnlocked ? `
+              <div class="space-y-2.5">
+                <label class="block text-[10px] font-black text-slate-500 uppercase">Introduce la contraseña para ver o editar</label>
+                <div class="flex gap-2">
+                  <input id="set-pin-input" type="password" inputmode="numeric" autocomplete="off" placeholder="Contraseña"
+                    onkeydown="if(event.key==='Enter') toggleConfigIaFirebase()"
+                    class="flex-1 px-3.5 py-2.5 rounded-xl border-2 ${settingsPinError ? "border-rose-400 bg-rose-50/50" : "border-slate-200 bg-slate-50"} font-mono font-bold text-sm focus:border-emerald-500 outline-none" />
+                  <button type="button" onclick="toggleConfigIaFirebase()" class="btn-3d-sm btn-dark px-4 py-2.5 rounded-xl text-xs font-black shrink-0">
+                    Desbloquear
+                  </button>
+                </div>
+                ${settingsPinError ? `<p class="text-xs font-bold text-rose-600">Contraseña incorrecta.</p>` : ""}
+              </div>
+            ` : `
+              <div class="space-y-3 pt-1">
+                <div>
+                  <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">Google AI Studio API Key (Escáner Tarjetas / Marcadores)</label>
+                  <input id="set-gemini-key" type="password" autocomplete="off" value="${appState.settings.geminiApiKey}" class="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 font-mono text-xs" />
+                </div>
+                <div>
+                  <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">Firebase Realtime Database URL (/golf_app)</label>
+                  <input id="set-fb-url" type="text" value="${appState.settings.firebaseUrl}" class="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 font-mono text-xs" />
+                </div>
+                <div>
+                  <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">Contraseña de Configuración IA y Firebase</label>
+                  <input id="set-new-pin" type="password" autocomplete="off" value="${appState.settings.settingsPin || "1234"}" class="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 font-mono text-xs" />
+                </div>
+                <button type="button" onclick="saveSettingsScreen()" class="btn-3d-sm btn-emerald w-full py-2.5 rounded-xl font-black text-xs">
+                  Guardar Configuración
+                </button>
+              </div>
+            `}
           </div>
 
           <div class="card-3d p-4 space-y-3">
