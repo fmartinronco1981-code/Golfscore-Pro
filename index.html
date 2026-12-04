@@ -1030,29 +1030,34 @@
 
       return `
         <div class="no-scroll-screen flex flex-col justify-between p-3 sm:p-5 max-w-xl mx-auto w-full gap-2.5">
-          <div class="flex items-center justify-between gap-2 shrink-0">
-            <div class="flex items-center gap-1.5">
-              ${[1, 2, 3, 4].map(n => `
-                <button type="button" onclick="setPlayerCount(${n})"
-                  class="btn-3d-sm ${count === n ? "btn-emerald" : "btn-slate"} w-9 h-9 sm:w-10 sm:h-10 rounded-xl font-black text-sm font-mono flex items-center justify-center">
-                  ${n}
-                </button>
-              `).join("")}
+          <div class="space-y-2 shrink-0">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                ${[1, 2, 3, 4].map(n => `
+                  <button type="button" onclick="setPlayerCount(${n})"
+                    class="btn-3d-sm ${count === n ? "btn-emerald" : "btn-slate"} w-9 h-9 sm:w-10 sm:h-10 rounded-xl font-black text-sm font-mono flex items-center justify-center">
+                    ${n}
+                  </button>
+                `).join("")}
+              </div>
+
+              <button type="button" onclick="navigateTo('home')" class="btn-3d-sm btn-slate px-3 py-2 rounded-xl font-black text-xs flex items-center gap-1">
+                <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> ATRÁS
+              </button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
               <button type="button" onclick="openFavPlayersModal(1, 'favorites')" title="Jugadores favoritos"
-                class="btn-3d-sm btn-amber h-9 sm:h-10 px-2 rounded-xl flex items-center justify-center gap-1 text-[10px] sm:text-[11px] font-black text-slate-950 whitespace-nowrap">
+                class="btn-3d-sm btn-amber h-9 sm:h-10 px-3 rounded-xl flex items-center justify-center gap-1.5 text-xs font-black text-slate-950 whitespace-nowrap">
                 <i data-lucide="star" class="w-3.5 h-3.5 fill-current text-slate-950 shrink-0"></i>
                 <span>FAVORITOS</span>
               </button>
               <button type="button" onclick="openFavPlayersModal(1, 'frequent')" title="Jugadores frecuentes"
-                class="btn-3d-sm btn-cobalt h-9 sm:h-10 px-2 rounded-xl flex items-center justify-center gap-1 text-[10px] sm:text-[11px] font-black text-white whitespace-nowrap">
+                class="btn-3d-sm btn-cobalt h-9 sm:h-10 px-3 rounded-xl flex items-center justify-center gap-1.5 text-xs font-black text-white whitespace-nowrap">
                 <i data-lucide="users" class="w-3.5 h-3.5 text-white shrink-0"></i>
                 <span>FRECUENTES</span>
               </button>
             </div>
-
-            <button type="button" onclick="navigateTo('home')" class="btn-3d-sm btn-slate px-3 py-2 rounded-xl font-black text-xs flex items-center gap-1">
-              <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> ATRÁS
-            </button>
           </div>
 
           <div class="flex-1 min-h-0 flex flex-col justify-between gap-2 overflow-hidden">
