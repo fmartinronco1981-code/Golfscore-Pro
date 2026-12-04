@@ -375,7 +375,6 @@
       appId: "1:450526917457:web:5c88a7efa1eb79e2a39970"
     };
 
-    const DEFAULT_GEMINI_KEY = "AQ.Ab8RN6If_4OfLxvBYxUoYjaXHYAj66MdsFExW0gjEIyH68RfYA";
     const STORAGE_KEY = "golfscore_pro_v5_state";
 
     // =========================================================================
@@ -643,7 +642,16 @@
           if (parsed.favoritePlayers) appState.favoritePlayers = parsed.favoritePlayers;
           if (parsed.history) appState.history = parsed.history;
           if (parsed.activeGame) appState.activeGame = parsed.activeGame;
-          if (parsed.settings) appState.settings = { ...appState.settings, ...parsed.settings };
+          if (parsed.settings) {
+            appState.settings = {
+              ...appState.settings,
+              ...parsed.settings,
+              geminiApiKey: typeof parsed.settings.geminiApiKey === "string" ? parsed.settings.geminiApiKey.trim() : "",
+              firebaseUrl: typeof parsed.settings.firebaseUrl === "string" && parsed.settings.firebaseUrl.trim()
+                ? parsed.settings.firebaseUrl.trim()
+                : FIREBASE_CONFIG.databaseURL
+            };
+          }
           appState.setup.players[0].name = appState.profile.name;
           appState.setup.players[0].hcpIndex = appState.profile.hcpIndex;
         }
@@ -654,13 +662,18 @@
 
     function saveStateDual(syncToCloud = true) {
       try {
+        const cleanSettings = {
+          geminiApiKey: (appState.settings.geminiApiKey || "").trim(),
+          firebaseUrl: (appState.settings.firebaseUrl || FIREBASE_CONFIG.databaseURL).trim()
+        };
+        appState.settings = cleanSettings;
         const snapshot = {
           profile: appState.profile,
           clubs: appState.clubs,
           favoritePlayers: appState.favoritePlayers,
           history: appState.history,
           activeGame: appState.activeGame,
-          settings: appState.settings,
+          settings: cleanSettings,
           updatedAt: Date.now()
         };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
@@ -726,6 +739,8 @@
             if (["home", "courses", "course_detail", "start_match", "profile"].includes(appState.screen)) {
               renderCurrentScreen();
             }
+          } else {
+            updateSyncBadge();
           }
         });
       } catch (e) {
@@ -2059,9 +2074,12 @@
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
 
+      const parsedIdx = Number(targetPlayerIdx);
       const selectedPlayers = targetPlayerIdx === "all"
         ? match.players
-        : [match.players[Number(targetPlayerIdx)]];
+        : (Number.isInteger(parsedIdx) && parsedIdx >= 0 && parsedIdx < match.players.length
+          ? [match.players[parsedIdx]]
+          : match.players);
 
       doc.setFillColor(15, 23, 42);
       doc.rect(0, 0, 210, 32, "F");
@@ -2308,10 +2326,10 @@
     function saveSettingsScreen() {
       const apiKey = document.getElementById("set-gemini-key").value.trim();
       const fbUrl = document.getElementById("set-fb-url").value.trim();
-      appState.settings.geminiApiKey = apiKey || DEFAULT_GEMINI_KEY;
+      appState.settings.geminiApiKey = apiKey;
       appState.settings.firebaseUrl = fbUrl || FIREBASE_CONFIG.databaseURL;
       saveStateDual(true);
-      showToast("Ajustes guardados y sincronizados ✓", "success");
+      showToast("Ajustes guardados ✓", "success");
     }
 
     function deleteClubFromSettings(clubId) {
@@ -2551,7 +2569,8 @@
         const hIdx = Number(item.holeNum) - 1;
         const strokes = Number(item.strokes);
         if (hIdx >= 0 && hIdx < appState.activeGame.holes.length && strokes > 0 && strokes <= 15) {
-          const pIdx = Math.max(0, Math.min(appState.activeGame.players.length - 1, (Number(item.playerSlot) || 1) - 1));
+          const rawSlot = Number(item.playerSlot);
+          const pIdx = rawSlot >= 1 && rawSlot <= appState.activeGame.players.length ? rawSlot - 1 : 0;
           appState.activeGame.players[pIdx].scores[hIdx] = strokes;
           appliedCount++;
         }
@@ -2577,7 +2596,7 @@
         return;
       }
 
-      const apiKey = (appState.settings.geminiApiKey || DEFAULT_GEMINI_KEY).trim();
+      const apiKey = (appState.settings.geminiApiKey || "").trim();
       if (!apiKey) {
         showToast("Configura una API Key de Gemini en Ajustes", "warning");
         return;
@@ -2641,10 +2660,13 @@ Devuelve únicamente datos ajustados al esquema JSON solicitado.`;
           });
         });
 
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
         const response = await fetch(endpoint, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey
+          },
           body: JSON.stringify({
             contents: [{ parts }],
             generationConfig: {
@@ -2658,8 +2680,21 @@ Devuelve únicamente datos ajustados al esquema JSON solicitado.`;
         if (!response.ok) {
           let errDetail = `HTTP ${response.status}`;
           try {
-            const errJson = await response.json();
-            if (errJson?.error?.message) errDetail += ` — ${errJson.error.message}`;
+            const rawErr = await response.text();
+            if (rawErr) {
+              try {
+                const errJson = JSON.parse(rawErr);
+                const msg = errJson?.error?.message || "";
+                const status = errJson?.error?.status || "";
+                const detailsStr = Array.isArray(errJson?.error?.details)
+                  ? errJson.error.details.map(d => d?.reason || d?.message || JSON.stringify(d)).join("; ")
+                  : "";
+                const extra = [status, msg, detailsStr].filter(Boolean).join(" | ");
+                if (extra) errDetail += ` — ${extra}`;
+              } catch (_) {
+                errDetail += ` — ${rawErr.slice(0, 300)}`;
+              }
+            }
           } catch (_) {}
           throw new Error(errDetail);
         }
