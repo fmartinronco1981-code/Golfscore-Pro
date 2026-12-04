@@ -2437,15 +2437,97 @@
       renderCurrentScreen();
     }
 
-    function moveClubOrder(clubId, direction) {
-      const idx = appState.clubs.findIndex(c => c.id === clubId);
-      if (idx === -1) return;
-      const targetIdx = idx + direction;
-      if (targetIdx < 0 || targetIdx >= appState.clubs.length) return;
-      const [item] = appState.clubs.splice(idx, 1);
-      appState.clubs.splice(targetIdx, 0, item);
+    let draggedClubId = null;
+    let touchDragClubId = null;
+
+    function reorderClubToIndex(clubId, targetIdx) {
+      const fromIdx = appState.clubs.findIndex(c => c.id === clubId);
+      if (fromIdx === -1) return;
+      const clampedTarget = Math.max(0, Math.min(appState.clubs.length - 1, targetIdx));
+      if (fromIdx === clampedTarget) return;
+      const [item] = appState.clubs.splice(fromIdx, 1);
+      appState.clubs.splice(clampedTarget, 0, item);
       saveStateDual(true);
       renderCurrentScreen();
+    }
+
+    function handleClubDragStart(event, clubId) {
+      draggedClubId = clubId;
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", clubId);
+      }
+      const row = event.currentTarget.closest("[data-club-id]");
+      if (row) row.classList.add("opacity-60", "ring-2", "ring-emerald-500");
+    }
+
+    function handleClubDragOver(event, targetIdx) {
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+      document.querySelectorAll("[data-club-drop-idx]").forEach(el => {
+        el.classList.remove("border-t-4", "border-t-emerald-500");
+      });
+      const targetRow = document.querySelector(`[data-club-drop-idx="${targetIdx}"]`);
+      if (targetRow && targetRow.dataset.clubId !== draggedClubId) {
+        targetRow.classList.add("border-t-4", "border-t-emerald-500");
+      }
+    }
+
+    function handleClubDrop(event, targetIdx) {
+      event.preventDefault();
+      const id = draggedClubId || (event.dataTransfer ? event.dataTransfer.getData("text/plain") : null);
+      document.querySelectorAll("[data-club-id]").forEach(el => {
+        el.classList.remove("opacity-60", "ring-2", "ring-emerald-500", "border-t-4", "border-t-emerald-500");
+      });
+      draggedClubId = null;
+      if (id) reorderClubToIndex(id, targetIdx);
+    }
+
+    function handleClubDragEnd() {
+      draggedClubId = null;
+      document.querySelectorAll("[data-club-id]").forEach(el => {
+        el.classList.remove("opacity-60", "ring-2", "ring-emerald-500", "border-t-4", "border-t-emerald-500");
+      });
+    }
+
+    function handleClubTouchStart(event, clubId) {
+      if (!event.touches || event.touches.length !== 1) return;
+      touchDragClubId = clubId;
+      const row = event.currentTarget.closest("[data-club-id]");
+      if (row) row.classList.add("opacity-75", "ring-2", "ring-emerald-500", "bg-emerald-50/40");
+    }
+
+    function handleClubTouchMove(event) {
+      if (!touchDragClubId || !event.touches || event.touches.length !== 1) return;
+      event.preventDefault();
+      const touch = event.touches[0];
+      const targetEl = document.elementFromPoint(touch.clientX, touch.clientY);
+      const row = targetEl ? targetEl.closest("[data-club-drop-idx]") : null;
+      document.querySelectorAll("[data-club-drop-idx]").forEach(el => {
+        el.classList.remove("border-t-4", "border-t-emerald-500");
+      });
+      if (row && row.dataset.clubId !== touchDragClubId) {
+        row.classList.add("border-t-4", "border-t-emerald-500");
+      }
+    }
+
+    function handleClubTouchEnd(event) {
+      if (!touchDragClubId) return;
+      const id = touchDragClubId;
+      touchDragClubId = null;
+      const touch = (event.changedTouches && event.changedTouches[0]) || null;
+      let targetIdx = null;
+      if (touch) {
+        const targetEl = document.elementFromPoint(touch.clientX, touch.clientY);
+        const row = targetEl ? targetEl.closest("[data-club-drop-idx]") : null;
+        if (row) targetIdx = parseInt(row.dataset.clubDropIdx, 10);
+      }
+      document.querySelectorAll("[data-club-id]").forEach(el => {
+        el.classList.remove("opacity-75", "ring-2", "ring-emerald-500", "bg-emerald-50/40", "border-t-4", "border-t-emerald-500");
+      });
+      if (targetIdx !== null && !Number.isNaN(targetIdx)) {
+        reorderClubToIndex(id, targetIdx);
+      }
     }
 
     function renderSettingsScreen() {
@@ -2471,22 +2553,27 @@
               </div>
               <div class="space-y-2">
                 ${appState.clubs.map((c, idx) => `
-                  <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-2 min-w-0 flex-1">
-                      <span class="w-6 h-6 rounded-lg bg-slate-900 text-white font-mono font-black text-xs flex items-center justify-center shrink-0">${idx + 1}</span>
-                      <div class="min-w-0">
-                        <p class="font-black text-sm text-slate-900 truncate">${c.name}</p>
-                        <p class="text-xs text-slate-500 truncate">${c.options.map(o => o.label).join(" · ")}</p>
-                      </div>
+                  <div data-club-id="${c.id}" data-club-drop-idx="${idx}"
+                    ondragover="handleClubDragOver(event, ${idx})"
+                    ondrop="handleClubDrop(event, ${idx})"
+                    class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 transition">
+                    <div class="min-w-0 flex-1">
+                      <p class="font-black text-sm text-slate-900 truncate">${c.name}</p>
+                      <p class="text-xs text-slate-500 truncate">${c.options.map(o => o.label).join(" · ")}</p>
                     </div>
-                    <div class="flex items-center gap-1 shrink-0">
-                      <button type="button" onclick="moveClubOrder('${c.id}', -1)" ${idx === 0 ? "disabled" : ""}
-                        class="btn-3d-sm btn-slate p-2 rounded-xl text-slate-700 disabled:opacity-35" title="Subir">
-                        <i data-lucide="chevron-up" class="w-4 h-4"></i>
-                      </button>
-                      <button type="button" onclick="moveClubOrder('${c.id}', 1)" ${idx === appState.clubs.length - 1 ? "disabled" : ""}
-                        class="btn-3d-sm btn-slate p-2 rounded-xl text-slate-700 disabled:opacity-35" title="Bajar">
-                        <i data-lucide="chevron-down" class="w-4 h-4"></i>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <button type="button" draggable="true"
+                        ondragstart="handleClubDragStart(event, '${c.id}')"
+                        ondragend="handleClubDragEnd()"
+                        ontouchstart="handleClubTouchStart(event, '${c.id}')"
+                        ontouchmove="handleClubTouchMove(event)"
+                        ontouchend="handleClubTouchEnd(event)"
+                        title="Mantén pulsado y arrastra para reordenar"
+                        aria-label="Mover ${c.name}"
+                        style="touch-action:none; cursor:grab;"
+                        class="btn-3d-sm btn-slate px-2.5 py-2 rounded-xl text-slate-600 active:cursor-grabbing flex flex-col items-center justify-center gap-1">
+                        <span class="w-4 h-0.5 rounded-full bg-slate-500"></span>
+                        <span class="w-4 h-0.5 rounded-full bg-slate-500"></span>
                       </button>
                       <button type="button" onclick="deleteClubFromSettings('${c.id}')" class="btn-3d-sm btn-slate p-2 rounded-xl text-rose-600" title="Eliminar">
                         <i data-lucide="trash-2" class="w-4 h-4"></i>
