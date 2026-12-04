@@ -196,7 +196,7 @@
           <i data-lucide="box" class="w-6 h-6"></i>
         </div>
         <p class="font-black text-base text-white">Este campo aún no tiene enlace 3D configurado</p>
-        <p class="text-xs text-slate-400 max-w-md">Cuando añadas el enlace 3D de este campo, se abrirá aquí mismo dentro de un modal sin salir de la aplicación.</p>
+        <p class="text-xs text-slate-400 max-w-md">Añade la URL 3D desde el detalle del campo o en Ajustes → Campos para abrirla aquí dentro.</p>
       </div>
 
       <iframe id="course-3d-iframe" src="about:blank" title="Vista 3D del Campo"
@@ -1475,10 +1475,22 @@
     }
 
     // -------------------------------------------------------------------------
-    // PANTALLA 4: DETALLE DEL CAMPO
+    // PANTALLA 4: DETALLE DEL CAMPO (Incluye edición directa de URL 3D del campo)
     // -------------------------------------------------------------------------
     function selectCourseOption(optionId) {
       appState.setup.selectedOptionId = optionId;
+      renderCurrentScreen();
+    }
+
+    function saveClub3DUrlFromDetail(clubId, showNotification = true) {
+      const club = appState.clubs.find(c => c.id === clubId);
+      const inputEl = document.getElementById("cd-url3d");
+      if (!club || !inputEl) return;
+      club.url3d = (inputEl.value || "").trim();
+      saveStateDual(true);
+      if (showNotification) {
+        showToast(club.url3d ? "Enlace 3D guardado en el campo ✓" : "Enlace 3D limpiado", "success");
+      }
       renderCurrentScreen();
     }
 
@@ -1517,7 +1529,8 @@
       const totalMeters = calcCourseMeters(option);
       const activePlayers = appState.setup.players.slice(0, appState.setup.playerCount);
       const courseStats = getCourseStatsForUser(club.id, option.id);
-      const has3D = !!getClubUrl3D(club.id);
+      const url3d = getClubUrl3D(club.id);
+      const has3D = !!url3d;
 
       return `
         <div class="flex-1 flex flex-col justify-between p-4 sm:p-6 pb-24 max-w-xl mx-auto w-full gap-4">
@@ -1527,12 +1540,10 @@
             </button>
             <div class="flex items-center gap-2 min-w-0">
               <span class="font-black text-xs sm:text-sm text-slate-800 truncate text-right">${club.name}</span>
-              ${has3D ? `
-                <button type="button" onclick="openCourse3DModal('${club.id}', event)" title="Ver campo en 3D"
-                  class="btn-3d-sm btn-cobalt px-2.5 py-1.5 rounded-xl font-mono font-black text-[11px] shrink-0">
-                  3D
-                </button>
-              ` : ""}
+              <button type="button" onclick="openCourse3DModal('${club.id}', event)" title="Ver campo en 3D"
+                class="btn-3d-sm ${has3D ? "btn-cobalt" : "bg-slate-100 border-slate-300 text-slate-400"} px-2.5 py-1.5 rounded-xl font-mono font-black text-[11px] shrink-0">
+                3D
+              </button>
             </div>
           </div>
 
@@ -1540,6 +1551,26 @@
             <div class="card-3d p-4 bg-slate-900 text-white border-slate-950">
               <span class="text-[10px] font-black uppercase tracking-widest text-emerald-400 block">${club.city || "Campo Oficial"}</span>
               <h2 class="text-xl font-black leading-tight mt-0.5">${club.name}</h2>
+            </div>
+
+            <div class="card-3d p-4 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <label for="cd-url3d" class="text-[11px] font-black uppercase tracking-wider text-blue-700">URL Visor 3D del Campo</label>
+                ${has3D ? `
+                  <button type="button" onclick="openCourse3DModal('${club.id}', event)" class="text-[11px] font-extrabold text-blue-600 underline">
+                    Abrir 3D
+                  </button>
+                ` : ""}
+              </div>
+              <div class="flex items-stretch gap-2">
+                <input id="cd-url3d" type="url" value="${url3d}" placeholder="https://play.badgie.es/?mode=course&course=..."
+                  onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveClub3DUrlFromDetail('${club.id}', true); }"
+                  class="flex-1 min-w-0 px-3 py-2 rounded-xl border-2 border-slate-200 bg-slate-50 font-mono text-xs text-slate-800 focus:border-blue-500 outline-none" />
+                <button type="button" onclick="saveClub3DUrlFromDetail('${club.id}', true)"
+                  class="btn-3d-sm btn-emerald px-3.5 py-2 rounded-xl text-xs font-black shrink-0">
+                  Guardar 3D
+                </button>
+              </div>
             </div>
 
             <div class="card-3d p-4">
@@ -1631,7 +1662,7 @@
 
           <div class="fixed bottom-0 left-0 right-0 z-30 bg-slate-950/95 backdrop-blur-md border-t border-slate-800 p-3">
             <div class="max-w-xl mx-auto">
-              <button type="button" onclick="navigateTo('start_match')" class="btn-3d btn-emerald w-full py-3.5 px-6 rounded-2xl font-black text-base tracking-wide flex items-center justify-center gap-2.5">
+              <button type="button" onclick="saveClub3DUrlFromDetail('${club.id}', false); navigateTo('start_match');" class="btn-3d btn-emerald w-full py-3.5 px-6 rounded-2xl font-black text-base tracking-wide flex items-center justify-center gap-2.5">
                 <i data-lucide="check-circle-2" class="w-5 h-5"></i>
                 <span>SELECCIONAR CAMPO</span>
               </button>
@@ -2801,489 +2832,3 @@
             </button>
             <span class="text-xs font-black uppercase tracking-wider text-slate-600">Ajustes del Sistema</span>
           </div>
-
-          <div class="grid grid-cols-2 gap-3">
-            <button type="button" onclick="setSettingsView('courses')" class="btn-3d btn-emerald py-3.5 px-4 rounded-2xl font-black text-sm flex items-center justify-center gap-2">
-              <i data-lucide="map-pin" class="w-4 h-4"></i>
-              <span>Campos</span>
-            </button>
-            <button type="button" onclick="setSettingsView('players')" class="btn-3d btn-cobalt py-3.5 px-4 rounded-2xl font-black text-sm flex items-center justify-center gap-2">
-              <i data-lucide="users" class="w-4 h-4"></i>
-              <span>Jugadores</span>
-            </button>
-          </div>
-
-          <div class="card-3d p-4 space-y-3">
-            <div class="flex items-center justify-between gap-2">
-              <h3 class="font-black text-sm uppercase tracking-wider text-slate-700 flex items-center gap-2">
-                <i data-lucide="${settingsUnlocked ? "unlock" : "lock"}" class="w-4 h-4 ${settingsUnlocked ? "text-emerald-600" : "text-amber-600"}"></i>
-                <span>Configuración IA y Firebase</span>
-              </h3>
-              ${settingsUnlocked ? `
-                <button type="button" onclick="toggleConfigIaFirebase()" class="btn-3d-sm btn-slate px-3 py-1 rounded-lg text-[11px] font-black text-slate-700">
-                  Ocultar
-                </button>
-              ` : ""}
-            </div>
-
-            ${!settingsUnlocked ? `
-              <div class="space-y-2.5 min-w-0">
-                <label class="block text-[10px] font-black text-slate-500 uppercase">Introduce la contraseña para ver o editar</label>
-                <div class="flex flex-wrap sm:flex-nowrap items-stretch gap-2 min-w-0">
-                  <input id="set-pin-input" type="password" inputmode="numeric" autocomplete="off" placeholder="Contraseña"
-                    onkeydown="if(event.key==='Enter') toggleConfigIaFirebase()"
-                    class="w-full sm:flex-1 min-w-0 px-3 py-2.5 rounded-xl border-2 ${settingsPinError ? "border-rose-400 bg-rose-50/50" : "border-slate-200 bg-slate-50"} font-mono font-bold text-sm focus:border-emerald-500 outline-none" />
-                  <button type="button" onclick="toggleConfigIaFirebase()" class="btn-3d-sm btn-dark w-full sm:w-auto px-4 py-2.5 rounded-xl text-xs font-black shrink-0">
-                    Desbloquear
-                  </button>
-                </div>
-                ${settingsPinError ? `<p class="text-xs font-bold text-rose-600">Contraseña incorrecta.</p>` : ""}
-              </div>
-            ` : `
-              <div class="space-y-3 pt-1">
-                <div>
-                  <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">Google AI Studio API Key (Escáner Tarjetas / Marcadores)</label>
-                  <input id="set-gemini-key" type="password" autocomplete="off" value="${appState.settings.geminiApiKey}" class="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 font-mono text-xs" />
-                </div>
-                <div>
-                  <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">Firebase Realtime Database URL (/golf_app)</label>
-                  <input id="set-fb-url" type="text" value="${appState.settings.firebaseUrl}" class="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 font-mono text-xs" />
-                </div>
-                <div>
-                  <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">Contraseña de Configuración IA y Firebase</label>
-                  <input id="set-new-pin" type="password" autocomplete="off" value="${appState.settings.settingsPin || "1234"}" class="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 font-mono text-xs" />
-                </div>
-                <button type="button" onclick="saveSettingsScreen()" class="btn-3d-sm btn-emerald w-full py-2.5 rounded-xl font-black text-xs">
-                  Guardar Configuración
-                </button>
-              </div>
-            `}
-          </div>
-        </div>
-      `;
-    }
-
-    // =========================================================================
-    // 8. MODAL CREAR CAMPO + ESCÁNER GEMINI CON COMPRESIÓN <CANVAS> Y REVISIÓN
-    // =========================================================================
-    function openCreateCourseModal() {
-      formHolesCount = 9;
-      compressedAiImages = [];
-      latestAiScanResult = null;
-      document.getElementById("cf-url3d").value = "";
-      document.getElementById("ai-file-label").textContent = "Seleccionar archivo";
-      document.getElementById("ai-image-previews").classList.add("hidden");
-      document.getElementById("ai-image-previews").innerHTML = "";
-      document.getElementById("ai-scan-status").classList.add("hidden");
-      document.getElementById("ai-review-panel").classList.add("hidden");
-      renderCourseFormHolesTable(9);
-
-      const modal = document.getElementById("create-course-modal");
-      modal.classList.remove("hidden");
-      modal.classList.add("flex");
-      lucide.createIcons();
-    }
-
-    function closeCreateCourseModal() {
-      const modal = document.getElementById("create-course-modal");
-      modal.classList.add("hidden");
-      modal.classList.remove("flex");
-    }
-
-    function setCourseFormHoles(count) {
-      formHolesCount = count;
-      document.getElementById("form-holes-9").className = `btn-3d-sm ${count === 9 ? "btn-emerald" : "btn-slate"} px-3 py-1 rounded-lg text-xs font-extrabold`;
-      document.getElementById("form-holes-18").className = `btn-3d-sm ${count === 18 ? "btn-emerald" : "btn-slate"} px-3 py-1 rounded-lg text-xs font-extrabold`;
-      renderCourseFormHolesTable(count);
-    }
-
-    function renderCourseFormHolesTable(count, prefillHoles = null) {
-      const tbody = document.getElementById("cf-holes-tbody");
-      let rows = "";
-      for (let i = 0; i < count; i++) {
-        const h = prefillHoles && prefillHoles[i] ? prefillHoles[i] : {
-          num: i + 1,
-          par: 4,
-          meters: 350,
-          hcp: count === 9 ? (i * 2 + 1) : (i + 1)
-        };
-        const safePar = [3, 4, 5].includes(Number(h.par)) ? Number(h.par) : 4;
-        rows += `
-          <tr>
-            <td class="py-1.5 px-2 font-black text-slate-800">${i + 1}</td>
-            <td class="py-1 px-1.5">
-              <select id="cf-par-${i}" class="px-2 py-1 rounded-lg border border-slate-300 font-bold bg-slate-50">
-                <option value="3" ${safePar === 3 ? "selected" : ""}>3</option>
-                <option value="4" ${safePar === 4 ? "selected" : ""}>4</option>
-                <option value="5" ${safePar === 5 ? "selected" : ""}>5</option>
-              </select>
-            </td>
-            <td class="py-1 px-1.5">
-              <input id="cf-m-${i}" type="number" value="${Number(h.meters) || 340}" class="w-16 px-2 py-1 rounded-lg border border-slate-300 text-center font-bold" />
-            </td>
-            <td class="py-1 px-1.5">
-              <input id="cf-hcp-${i}" type="number" min="1" max="18" value="${Number(h.hcp) || (i + 1)}" class="w-14 px-2 py-1 rounded-lg border border-slate-300 text-center font-bold" />
-            </td>
-          </tr>
-        `;
-      }
-      tbody.innerHTML = rows;
-    }
-
-    function compressImageWithCanvas(file, maxSide = 1152, quality = 0.82) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onerror = () => reject(new Error("No se pudo leer el archivo de imagen"));
-        reader.onload = (ev) => {
-          const img = new Image();
-          img.onerror = () => reject(new Error("Imagen no válida"));
-          img.onload = () => {
-            let width = img.width;
-            let height = img.height;
-            if (width > maxSide || height > maxSide) {
-              if (width >= height) {
-                height = Math.round((height * maxSide) / width);
-                width = maxSide;
-              } else {
-                width = Math.round((width * maxSide) / height);
-                height = maxSide;
-              }
-            }
-            const canvas = document.createElement("canvas");
-            canvas.width = width;
-            canvas.height = height;
-            const ctx = canvas.getContext("2d");
-            ctx.drawImage(img, 0, 0, width, height);
-            const dataUrl = canvas.toDataURL("image/jpeg", quality);
-            const base64 = dataUrl.split(",")[1] || "";
-            resolve({ dataUrl, base64, mimeType: "image/jpeg", width, height });
-          };
-          img.src = ev.target.result;
-        };
-        reader.readAsDataURL(file);
-      });
-    }
-
-    async function handleAiImageSelection(event, appendMode = false) {
-      const files = Array.from(event.target.files || []);
-      if (!files.length) return;
-
-      document.getElementById("ai-file-label").textContent = "Comprimiendo...";
-      try {
-        const processed = [];
-        for (const f of files) {
-          const item = await compressImageWithCanvas(f, 1152, 0.82);
-          processed.push(item);
-        }
-
-        compressedAiImages = appendMode
-          ? [...compressedAiImages, ...processed].slice(0, 2)
-          : processed.slice(0, 2);
-
-        document.getElementById("ai-file-label").textContent = `${compressedAiImages.length} archivo(s)`;
-
-        const previewsBox = document.getElementById("ai-image-previews");
-        previewsBox.classList.remove("hidden");
-        previewsBox.innerHTML = compressedAiImages.map((img, i) => `
-          <div class="relative rounded-xl overflow-hidden border-2 border-amber-300 bg-white">
-            <img src="${img.dataUrl}" alt="Foto escáner ${i + 1}" class="w-full h-24 object-cover" />
-            <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-slate-900/80 text-white text-[10px] font-mono">
-              Foto ${i + 1} · ${img.width}x${img.height}
-            </span>
-          </div>
-        `).join("");
-      } catch (err) {
-        console.error("Error comprimiendo imagen:", err);
-        showToast("Error al preparar la foto: " + err.message, "error");
-      }
-    }
-
-    function applyAiPreviewToForm() {
-      if (!latestAiScanResult) return;
-      const parsed = latestAiScanResult;
-
-      if (parsed.clubName) document.getElementById("cf-club").value = parsed.clubName;
-      if (parsed.routeLabel) document.getElementById("cf-route").value = parsed.routeLabel;
-      if (parsed.cr) document.getElementById("cf-cr").value = parsed.cr;
-      if (parsed.slope) document.getElementById("cf-slope").value = parsed.slope;
-      if (parsed.tees) {
-        const teesSelect = document.getElementById("cf-tees");
-        const matchOpt = Array.from(teesSelect.options).find(o => o.value.toLowerCase() === String(parsed.tees).toLowerCase());
-        if (matchOpt) teesSelect.value = matchOpt.value;
-      }
-
-      if (Array.isArray(parsed.holes) && parsed.holes.length > 0) {
-        const count = parsed.holes.length > 9 ? 18 : 9;
-        setCourseFormHoles(count);
-        renderCourseFormHolesTable(count, parsed.holes);
-      }
-      showToast("Datos de la IA volcados en la tabla editable ✓", "success");
-    }
-
-    function applyDetectedScoresToActiveGame() {
-      if (!latestAiScanResult || !Array.isArray(latestAiScanResult.detectedScores) || latestAiScanResult.detectedScores.length === 0) {
-        showToast("No hay golpes detectados para aplicar", "warning");
-        return;
-      }
-      if (!appState.activeGame) {
-        showToast("Inicia primero una partida en vivo para aplicar los golpes detectados", "info");
-        return;
-      }
-
-      let appliedCount = 0;
-      latestAiScanResult.detectedScores.forEach(item => {
-        const hIdx = Number(item.holeNum) - 1;
-        const strokes = Number(item.strokes);
-        if (hIdx >= 0 && hIdx < appState.activeGame.holes.length && strokes > 0 && strokes <= 15) {
-          const rawSlot = Number(item.playerSlot);
-          const pIdx = rawSlot >= 1 && rawSlot <= appState.activeGame.players.length ? rawSlot - 1 : 0;
-          appState.activeGame.players[pIdx].scores[hIdx] = strokes;
-          appliedCount++;
-        }
-      });
-
-      saveStateDual(false);
-      closeCreateCourseModal();
-      showToast(`Se aplicaron ${appliedCount} hoyos a la partida activa ✓`, "success");
-      if (appState.screen === "live_game") {
-        renderCurrentScreen();
-      }
-    }
-
-    async function scanCourseWithGemini() {
-      const statusBox = document.getElementById("ai-scan-status");
-      const reviewPanel = document.getElementById("ai-review-panel");
-      const reviewSummary = document.getElementById("ai-review-summary");
-      const scoresBox = document.getElementById("ai-detected-scores-box");
-      const scoresList = document.getElementById("ai-detected-scores-list");
-
-      if (!compressedAiImages.length) {
-        showToast("Selecciona o toma primero una foto", "warning");
-        return;
-      }
-
-      const apiKey = (appState.settings.geminiApiKey || "").trim();
-      if (!apiKey) {
-        showToast("Configura una API Key de Gemini en Ajustes", "warning");
-        return;
-      }
-
-      statusBox.classList.remove("hidden");
-      reviewPanel.classList.add("hidden");
-      statusBox.innerHTML = `<span class="text-amber-800">⏳ Analizando con Gemini 3.5 Flash-Lite...</span>`;
-
-      const prompt = `Analiza estas imágenes de una tarjeta de golf, marcador o recorrido (pueden ser 1 o 2 imágenes).
-Extrae:
-1. Datos del campo/recorrido: clubName, routeLabel, tees, cr, slope y holes (num, par, meters, hcp).
-2. Si aparecen golpes anotados o un marcador por hoyo (detectedScores), extrae holeNum, strokes y playerSlot (1..4).
-Devuelve únicamente datos ajustados al esquema JSON solicitado.`;
-
-      const responseSchema = {
-        type: "OBJECT",
-        properties: {
-          clubName: { type: "STRING" },
-          routeLabel: { type: "STRING" },
-          tees: { type: "STRING" },
-          cr: { type: "NUMBER" },
-          slope: { type: "INTEGER" },
-          holes: {
-            type: "ARRAY",
-            items: {
-              type: "OBJECT",
-              properties: {
-                num: { type: "INTEGER" },
-                par: { type: "INTEGER" },
-                meters: { type: "INTEGER" },
-                hcp: { type: "INTEGER" }
-              },
-              required: ["num", "par", "meters", "hcp"]
-            }
-          },
-          detectedScores: {
-            type: "ARRAY",
-            items: {
-              type: "OBJECT",
-              properties: {
-                playerSlot: { type: "INTEGER" },
-                holeNum: { type: "INTEGER" },
-                strokes: { type: "INTEGER" }
-              },
-              required: ["holeNum", "strokes"]
-            }
-          }
-        },
-        required: ["clubName", "holes"]
-      };
-
-      try {
-        const parts = [{ text: prompt }];
-        compressedAiImages.forEach(img => {
-          parts.push({
-            inline_data: {
-              mime_type: img.mimeType,
-              data: img.base64
-            }
-          });
-        });
-
-        const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
-        const response = await fetch(endpoint, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": apiKey
-          },
-          body: JSON.stringify({
-            contents: [{ parts }],
-            generationConfig: {
-              temperature: 0.2,
-              responseMimeType: "application/json",
-              responseSchema
-            }
-          })
-        });
-
-        if (!response.ok) {
-          let errDetail = `HTTP ${response.status}`;
-          try {
-            const rawErr = await response.text();
-            if (rawErr) {
-              try {
-                const errJson = JSON.parse(rawErr);
-                const msg = errJson?.error?.message || "";
-                const status = errJson?.error?.status || "";
-                const detailsStr = Array.isArray(errJson?.error?.details)
-                  ? errJson.error.details.map(d => d?.reason || d?.message || JSON.stringify(d)).join("; ")
-                  : "";
-                const extra = [status, msg, detailsStr].filter(Boolean).join(" | ");
-                if (extra) errDetail += ` — ${extra}`;
-              } catch (_) {
-                errDetail += ` — ${rawErr.slice(0, 300)}`;
-              }
-            }
-          } catch (_) {}
-          throw new Error(errDetail);
-        }
-
-        const result = await response.json();
-        const rawText = result.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!rawText) {
-          throw new Error("La respuesta de Gemini no contiene texto estructurado");
-        }
-
-        const parsed = JSON.parse(rawText);
-        latestAiScanResult = parsed;
-
-        const holesCountDetected = Array.isArray(parsed.holes) ? parsed.holes.length : 0;
-        const scoresCountDetected = Array.isArray(parsed.detectedScores) ? parsed.detectedScores.length : 0;
-
-        statusBox.innerHTML = `<span class="text-emerald-700">✅ Lectura completada. Revisa la previsualización editable antes de guardar.</span>`;
-
-        reviewPanel.classList.remove("hidden");
-        reviewSummary.innerHTML = `
-          <div>Club detectado: <span class="text-slate-950 font-black">${parsed.clubName || "No especificado"}</span> · Recorrido: <span class="text-slate-900 font-bold">${parsed.routeLabel || "—"}</span></div>
-          <div class="text-[11px] text-slate-600 mt-0.5">CR: <strong class="font-mono">${parsed.cr ?? "—"}</strong> · Slope: <strong class="font-mono">${parsed.slope ?? "—"}</strong> · Hoyos leídos: <strong class="font-mono">${holesCountDetected}</strong></div>
-        `;
-
-        if (scoresCountDetected > 0) {
-          scoresBox.classList.remove("hidden");
-          scoresList.innerHTML = parsed.detectedScores.map(s =>
-            `<div>• Jugador ${s.playerSlot || 1} · Hoyo ${s.holeNum}: <strong>${s.strokes} golpes</strong></div>`
-          ).join("");
-        } else {
-          scoresBox.classList.add("hidden");
-        }
-
-        applyAiPreviewToForm();
-        lucide.createIcons();
-      } catch (err) {
-        console.error("Error escaneo Gemini:", err);
-        statusBox.innerHTML = `<span class="text-rose-700">⚠️ Error en el escáner IA: ${err.message}. Revisa tu API Key en Ajustes o completa los datos manualmente.</span>`;
-        showToast("Error al escanear con IA", "error");
-      }
-    }
-
-    function saveNewCourseFromModal() {
-      const clubName = document.getElementById("cf-club").value.trim();
-      const routeLabel = document.getElementById("cf-route").value.trim() || `${formHolesCount} Hoyos`;
-      const cr = parseFloat(document.getElementById("cf-cr").value) || (formHolesCount === 9 ? 35.5 : 71.5);
-      const slope = parseInt(document.getElementById("cf-slope").value, 10) || 125;
-      const tees = document.getElementById("cf-tees").value;
-      const url3d = document.getElementById("cf-url3d").value.trim();
-
-      if (!clubName) {
-        showToast("Introduce el nombre del club", "warning");
-        return;
-      }
-
-      const holes = [];
-      for (let i = 0; i < formHolesCount; i++) {
-        holes.push({
-          num: i + 1,
-          par: parseInt(document.getElementById(`cf-par-${i}`).value, 10) || 4,
-          meters: parseInt(document.getElementById(`cf-m-${i}`).value, 10) || 340,
-          hcp: parseInt(document.getElementById(`cf-hcp-${i}`).value, 10) || (i + 1)
-        });
-      }
-
-      const newOption = {
-        id: "opt_" + Date.now(),
-        label: `${routeLabel} · ${formHolesCount} Hoyos`,
-        holesCount: formHolesCount,
-        tees,
-        cr,
-        slope,
-        holes
-      };
-
-      const existingClub = appState.clubs.find(c => c.name.toLowerCase() === clubName.toLowerCase());
-      if (existingClub) {
-        existingClub.options.push(newOption);
-        if (url3d) existingClub.url3d = url3d;
-        appState.setup.selectedClubId = existingClub.id;
-        appState.setup.selectedOptionId = newOption.id;
-      } else {
-        const newClub = {
-          id: "club_" + Date.now(),
-          name: clubName,
-          city: "España",
-          favorite: true,
-          url3d,
-          options: [newOption]
-        };
-        appState.clubs.unshift(newClub);
-        appState.setup.selectedClubId = newClub.id;
-        appState.setup.selectedOptionId = newOption.id;
-      }
-
-      saveStateDual(true);
-      closeCreateCourseModal();
-      showToast(`Campo "${clubName}" guardado y sincronizado ✓`, "success");
-      navigateTo("course_detail");
-    }
-
-    // =========================================================================
-    // 9. INICIALIZACIÓN AL CARGAR LA PÁGINA
-    // =========================================================================
-    function bootGolfScorePro() {
-      try {
-        loadLocalState();
-        renderCurrentScreen();
-        initFirebaseSync();
-      } catch (err) {
-        console.error("Error inicializando GolfScore Pro:", err);
-        const root = document.getElementById("app-root");
-        if (root) {
-          root.innerHTML = `<div class="p-6 max-w-xl mx-auto"><div class="card-3d p-4 text-rose-700 font-bold text-sm">Error al iniciar: ${err.message}</div></div>`;
-        }
-      }
-    }
-
-    if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", bootGolfScorePro);
-    } else {
-      bootGolfScorePro();
-    }
-  </script>
-</body>
-</html>
